@@ -1,0 +1,35 @@
+@layer base {
+  html, body {
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    overscroll-behavior: none;
+  }
+  main > :first-child {
+    margin-top: 0 !important;
+  }
+  main > :last-child {
+    margin-bottom: 0 !important;
+  }
+}
+
+/* Cross-browser scrollbar hiding */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+
+/* Fail-safe alignment guard: prevents any view from sliding behind the 260px fixed sidebar */
+@media (min-width: 768px) {
+  #app-shell > main[id^="section-"],
+  body > main[id^="section-"] {
+    margin-left: 260px !important;
+    width: calc(100vw - 260px) !important;
+    max-width: calc(100vw - 260px) !important;
+    box-sizing: border-box !important;
+  }
+}

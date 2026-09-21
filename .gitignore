@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+
+# Backend
+backend/.env
+backend/data/sample_documents/*
+!backend/data/sample_documents/.gitkeep
+backend/data/legal_sources/*
+!backend/data/legal_sources/.gitkeep
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Logs
+*.log
+
+# Neo4j
+neo4j-data/
+
+# Redis
+dump.rdb
+
+# Tesseract
+*.traineddata
+
+# Local runner
+powershell.bat
+
+# Project-local PostgreSQL binaries, database files, and runtime logs
+.local/

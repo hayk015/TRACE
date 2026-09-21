@@ -1,0 +1,38 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { RiskBadge } from "@/components/common/risk-badge"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { AlertTriangle, CheckCircle2, Clock, ExternalLink, FileText, Loader2, ShieldCheck } from "lucide-react"
+import { api } from "@/lib/api"
+import { ProofBundle } from "@/types"
+
+export function ProofView({ findingId }: { findingId: string }) {
+  const [proof, setProof] = useState<ProofBundle | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [updating, setUpdating] = useState(false)
+
+  useEffect(() => { api.getFinding(findingId).then(setProof).catch((err) => setError(err instanceof Error ? err.message : "Unable to load proof bundle")) }, [findingId])
+
+  if (error) return <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-300">{error}</div>
+  if (!proof) return <div className="flex items-center gap-2 text-sm text-muted-foreground py-12"><Loader2 className="h-4 w-4 animate-spin" /> Loading evidence bundle…</div>
+
+  const updateStatus = async (status: string) => {
+    setUpdating(true)
+    try { await api.updateFindingStatus(findingId, status); setProof({ ...proof, status: status as ProofBundle["status"] }) }
+    catch { /* Demo findings are read-only when no persistent database is configured. */ }
+    finally { setUpdating(false) }
+  }
+
+  return <div className="space-y-6">
+    <Card className="border-border/60 bg-card/60 backdrop-blur-sm shadow-md"><CardContent className="p-6"><div className="flex flex-col lg:flex-row justify-between items-start gap-5"><div className="flex-1 space-y-3"><div className="flex items-center gap-2 flex-wrap"><Badge variant={proof.status === "RESOLVED" ? "default" : "destructive"}>{proof.status}</Badge><Badge variant="outline">{proof.legal_domain || "REVIEW"}</Badge><RiskBadge level={proof.priority as any} /><span className="text-xs text-muted-foreground font-mono">ID: {findingId}</span></div><h3 className="text-xl font-bold text-foreground">{proof.title}</h3><p className="text-sm text-muted-foreground leading-relaxed">{proof.description}</p><div className="flex items-center gap-4 text-xs text-muted-foreground"><span>{proof.affected_document_count} source documents</span><span>•</span><span>{proof.affected_systems?.join(", ") || "Workspace scope"}</span></div></div><div className="flex gap-3 shrink-0"><div className="rounded-lg border bg-background/60 p-3 text-center min-w-[100px]"><div className="text-2xl font-bold text-amber-400">{proof.conflict_confidence ?? 0}%</div><div className="text-[10px] uppercase text-muted-foreground">Confidence</div></div><div className="rounded-lg border bg-background/60 p-3 text-center min-w-[100px]"><div className="text-2xl font-bold text-rose-400">{proof.risk_score ?? 0}</div><div className="text-[10px] uppercase text-muted-foreground">Risk / 100</div></div></div></div><div className="flex gap-2 mt-5 pt-4 border-t border-border/40"><Button size="sm" onClick={() => updateStatus("UNDER_REVIEW")} disabled={updating || proof.status === "UNDER_REVIEW"}><Clock className="h-3.5 w-3.5 mr-1.5" />Start review</Button><Button size="sm" variant="outline" onClick={() => updateStatus("RESOLVED")} disabled={updating || proof.status === "RESOLVED"}><CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />Mark resolved</Button></div></CardContent></Card>
+
+    <Card><CardHeader><CardTitle className="text-base flex items-center gap-2"><FileText className="h-4 w-4 text-primary" />Evidence comparison</CardTitle><CardDescription>Every important conclusion should point back to source text.</CardDescription></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">{proof.evidence.map((item) => <div key={item.id} className="rounded-lg border bg-muted/20 p-4"><div className="flex items-center justify-between gap-2 mb-2"><Badge variant="outline" className="text-[10px]">{item.evidence_type}</Badge><span className="font-mono text-xs text-emerald-400">{Math.round(item.confidence * 100)}% verified</span></div><p className="text-sm leading-relaxed text-foreground">{item.content}</p><div className="flex items-center gap-2 mt-3 text-[11px] text-muted-foreground"><span>{item.source_section || "Source excerpt"}</span>{item.source_page && <span>• p. {item.source_page}</span>}<ExternalLink className="h-3 w-3 ml-auto" /></div></div>)}</CardContent></Card>
+
+    {proof.conflict && <Card><CardHeader><CardTitle className="text-base">Confidence breakdown</CardTitle><CardDescription>{proof.conflict.conflict_type} · deterministic signal composite</CardDescription></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[["Evidence strength", proof.conflict.evidence_strength], ["Applicability", proof.conflict.applicability_confidence], ["Semantic incompatibility", proof.conflict.semantic_incompatibility], ["Verification", proof.conflict.verification_confidence]].map(([label, value]) => <div key={String(label)} className="rounded-md border p-3"><div className="text-xs text-muted-foreground">{label}</div><div className="text-xl font-semibold mt-1">{value}%</div><div className="h-1.5 bg-muted rounded-full mt-2"><div className="h-full bg-primary rounded-full" style={{ width: `${Number(value)}%` }} /></div></div>)}</CardContent></Card>}
+
+    <div className="grid gap-6 lg:grid-cols-2"><Card><CardHeader><CardTitle className="text-base flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-400" />Reasoning & verification</CardTitle></CardHeader><CardContent className="space-y-3">{proof.reasoning_traces.map((step) => <div key={step.id} className="flex gap-3"><div className="h-6 w-6 rounded-full bg-primary/15 text-primary text-xs flex items-center justify-center shrink-0">{step.step_number}</div><div><p className="text-xs uppercase tracking-wider text-muted-foreground">{step.step_type}</p><p className="text-sm mt-1">{step.description}</p><p className="text-[11px] text-muted-foreground mt-1">Agent: {step.agent_name}</p></div></div>)}<div className="border-t pt-3 mt-4 space-y-2">{proof.verification_results.map((check) => <div key={check.id} className="flex items-center gap-2 text-sm"><CheckCircle2 className="h-4 w-4 text-emerald-400" /><span className="flex-1">{check.claim}</span><span className="text-xs text-muted-foreground">{Math.round(check.confidence * 100)}%</span></div>)}</div></CardContent></Card><Card><CardHeader><CardTitle className="text-base flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-400" />Authority & next action</CardTitle></CardHeader><CardContent className="space-y-4">{proof.authority_mechanism && <div className="rounded-md border bg-muted/20 p-3"><p className="font-medium text-sm">{proof.authority_mechanism.authority_name}</p><p className="text-xs text-muted-foreground mt-1">{proof.authority_mechanism.jurisdiction} · {proof.authority_mechanism.reporting_channel || "Review channel not configured"}</p>{proof.authority_mechanism.statutory_deadline_hours && <p className="text-sm mt-2">Deadline: <strong>{proof.authority_mechanism.statutory_deadline_hours} hours</strong></p>}</div>}{proof.actions.map((action) => <div key={action.id} className="rounded-md border p-3"><div className="flex items-start justify-between gap-3"><div><p className="font-medium text-sm">{action.description}</p><p className="text-xs text-muted-foreground mt-1">{action.reason}</p></div><Badge variant="secondary" className="shrink-0">{action.status}</Badge></div></div>)}</CardContent></Card></div>
+  </div>
+}

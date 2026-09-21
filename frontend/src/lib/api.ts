@@ -1,0 +1,152 @@
+import {
+  User, Document, Finding, DashboardData, RiskDistribution, ConflictOverview,
+  ActivityEvent, CopilotResponse, PaginatedResponse, ProofBundle, GraphResponse,
+} from '@/types';
+
+export interface CopilotStreamEvent {
+  type: 'status' | 'token' | 'citations' | 'metadata' | 'done';
+  message?: string;
+  content?: string;
+  citations?: CopilotResponse['citations'];
+  conflict_confidence?: number;
+  risk_score?: number;
+  authority?: string;
+  suggested_actions?: string[];
+  graph_context_used?: CopilotResponse['graph_context_used'];
+  graph_source?: CopilotResponse['graph_source'];
+  graph_references?: CopilotResponse['graph_references'];
+  provider?: string;
+}
+
+class ApiClient {
+  private baseUrl: string;
+
+  constructor() {
+    // Keep this aligned with the backend launcher, which binds uvicorn to the
+    // IPv4 loopback address. Some environments resolve `localhost` to ::1
+    // first, making the browser report "Failed to fetch" even though the API
+    // is healthy on 127.0.0.1.
+    this.baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/v1';
+  }
+
+  private getHeaders(includeJson = true): HeadersInit {
+    const headers: HeadersInit = includeJson ? { 'Content-Type': 'application/json' } : {};
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('trace_token');
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+    }
+    return headers;
+  }
+
+  private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+    const isEncodedForm = typeof URLSearchParams !== 'undefined' && options.body instanceof URLSearchParams;
+    const response = await fetch(`${this.baseUrl}${endpoint}`, {
+      ...options,
+      headers: { ...this.getHeaders(!isFormData && !isEncodedForm), ...(options.headers || {}) },
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(detail || `TRACE API request failed (${response.status})`);
+    }
+    return response.json() as Promise<T>;
+  }
+
+  async login(credentials: any): Promise<{ user: User; token: string }> {
+    const body = new URLSearchParams({ username: credentials.email || credentials.username, password: credentials.password });
+    return this.request('/auth/login', { method: 'POST', body });
+  }
+
+  async register(data: any): Promise<{ user: User; token: string }> {
+    return this.request('/auth/register', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async getMe(): Promise<User> { return this.request<User>('/auth/me'); }
+
+  async getDocuments(skip = 0, limit = 50): Promise<PaginatedResponse<Document>> {
+    return this.request(`/documents?skip=${skip}&limit=${limit}`);
+  }
+
+  async getDocument(id: string): Promise<Document> { return this.request(`/documents/${id}`); }
+
+  async uploadDocument(file: File): Promise<Document> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.request('/documents/upload', { method: 'POST', body: form });
+  }
+
+  async getFindings(skip = 0, limit = 50): Promise<PaginatedResponse<Finding>> {
+    return this.request(`/findings?skip=${skip}&limit=${limit}`);
+  }
+
+  async getFinding(id: string): Promise<ProofBundle> { return this.request(`/findings/${id}`); }
+
+  async updateFindingStatus(id: string, status: string): Promise<Finding> {
+    return this.request(`/findings/${id}/status?status=${status}`, { method: 'PATCH' });
+  }
+
+  async getDashboardOverview(): Promise<DashboardData> { return this.request('/dashboard/overview'); }
+  async getDashboardKPIs(): Promise<DashboardData['kpis']> { return this.request('/dashboard/kpis'); }
+  async getRiskDistribution(): Promise<RiskDistribution[]> { return this.request('/dashboard/risk-distribution'); }
+  async getConflictOverview(): Promise<ConflictOverview[]> { return this.request('/dashboard/conflict-overview'); }
+  async getRecentActivity(): Promise<ActivityEvent[]> { return this.request('/dashboard/recent-activity'); }
+  async getPriorityFindings(): Promise<Finding[]> { return this.request('/dashboard/priority-findings'); }
+
+  async getGraph(params: { findingId?: string; documentId?: string } = {}): Promise<GraphResponse> {
+    const query = new URLSearchParams();
+    if (params.findingId) query.set('finding_id', params.findingId);
+    if (params.documentId) query.set('document_id', params.documentId);
+    return this.request(`/graph${query.toString() ? `?${query.toString()}` : ''}`);
+  }
+
+  async sendCopilotMessage(message: string, context?: any): Promise<CopilotResponse> {
+    return this.request('/copilot/message', { method: 'POST', body: JSON.stringify({ message, context }) });
+  }
+
+  async streamCopilotMessage(message: string, onEvent: (event: CopilotStreamEvent) => void, context?: any): Promise<void> {
+    const response = await fetch(`${this.baseUrl}/copilot/stream`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ message, context }),
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(detail || `TRACE Copilot stream failed (${response.status})`);
+    }
+    if (!response.body) throw new Error('TRACE Copilot stream returned no body');
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const consume = (chunk: string) => {
+      buffer = (buffer + chunk).replace(/\r\n/g, '\n');
+      let boundary = buffer.indexOf('\n\n');
+      while (boundary >= 0) {
+        const rawEvent = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        const data = rawEvent
+          .split('\n')
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trim())
+          .join('\n');
+        if (data) {
+          try { onEvent(JSON.parse(data) as CopilotStreamEvent); } catch { /* Ignore incomplete SSE frames. */ }
+        }
+        boundary = buffer.indexOf('\n\n');
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      consume(decoder.decode(value, { stream: true }));
+    }
+    consume(decoder.decode());
+  }
+
+  async resetDemoWorkspace(): Promise<{ status: string }> {
+    return this.request('/dashboard/demo/reset', { method: 'POST' });
+  }
+}
+
+export const api = new ApiClient();
