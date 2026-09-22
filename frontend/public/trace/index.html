@@ -448,54 +448,54 @@
 <text fill="#6f7a73" font-family="JetBrains Mono" font-size="10" text-anchor="middle" x="660" y="318">100</text>
 <!-- PLOTTED NODES -->
 <!-- 1. Customer A: Impact: 90 => x=600, Risk: 88 => y = 300 - (88/100*270) = 62.4 [CRITICAL] -->
-<g class="scatter-node critical cursor-pointer group" onclick="selectContractPoint('Customer A', 90, 88, 'CRITICAL', 'Security reporting requirement mismatch (4h vs 24h)', '2 hours', 'Security Operations')">
+<g class="scatter-node critical cursor-pointer group" data-tier="critical" style="opacity: 1;" onclick="selectContractPoint('Customer A', 90, 88, 'CRITICAL', 'Security reporting requirement mismatch (4h vs 24h)', '2 hours', 'Security Operations')">
 <circle class="animate-pulse" cx="600" cy="62" fill="#ba1a1a" fill-opacity="0.25" r="16"></circle>
 <circle class="transition-all group-hover:scale-125 origin-[600px_62px]" cx="600" cy="62" fill="#ba1a1a" r="8"></circle>
 <rect fill="#ba1a1a" height="18" rx="4" width="95" x="525" y="36"></rect>
 <text fill="#ffffff" font-family="JetBrains Mono" font-size="9" font-weight="600" text-anchor="middle" x="572" y="49">Customer A • 88</text>
 </g>
 <!-- 2. Customer E: Impact: 85 => x=570, Risk: 82 => y = 300 - (82/100*270) = 78.6 [CRITICAL] -->
-<g class="scatter-node critical cursor-pointer group" onclick="selectContractPoint('Customer E', 85, 82, 'CRITICAL', 'Cross-border data jurisdiction liability clause', '4 days', 'Compliance')">
+<g class="scatter-node critical cursor-pointer group" data-tier="critical" style="opacity: 1;" onclick="selectContractPoint('Customer E', 85, 82, 'CRITICAL', 'Cross-border data jurisdiction liability clause', '4 days', 'Compliance')">
 <circle cx="570" cy="79" fill="#ba1a1a" fill-opacity="0.2" r="14"></circle>
 <circle class="transition-all group-hover:scale-125 origin-[570px_79px]" cx="570" cy="79" fill="#ba1a1a" r="7"></circle>
 <rect fill="#ba1a1a" height="18" rx="4" width="95" x="495" y="90"></rect>
 <text fill="#ffffff" font-family="JetBrains Mono" font-size="9" font-weight="600" text-anchor="middle" x="542" y="103">Customer E • 82</text>
 </g>
 <!-- 3. Vendor X: Impact: 75 => x=510, Risk: 71 => y = 300 - (71/100*270) = 108.3 [HIGH] -->
-<g class="scatter-node high cursor-pointer group" onclick="selectContractPoint('Vendor X', 75, 71, 'HIGH', 'Telemetry retention purge and liability indemnification', '12 Jan 2026', 'Data Governance')">
+<g class="scatter-node high cursor-pointer group" data-tier="high" style="opacity: 1;" onclick="selectContractPoint('Vendor X', 75, 71, 'HIGH', 'Telemetry retention purge and liability indemnification', '12 Jan 2026', 'Data Governance')">
 <circle class="transition-all group-hover:scale-125 origin-[510px_108px]" cx="510" cy="108" fill="#336851" r="7"></circle>
 <rect fill="#336851" height="18" rx="4" width="85" x="445" y="120"></rect>
 <text fill="#ffffff" font-family="JetBrains Mono" font-size="9" font-weight="600" text-anchor="middle" x="487" y="133">Vendor X • 71</text>
 </g>
 <!-- 4. Customer B: Impact: 70 => x=480, Risk: 65 => y = 300 - (65/100*270) = 124.5 [HIGH] -->
-<g class="scatter-node high cursor-pointer group" onclick="selectContractPoint('Customer B', 70, 65, 'HIGH', 'Incident response coordination workflow misaligned', 'Tomorrow 9:00 AM', 'Security Operations')">
+<g class="scatter-node high cursor-pointer group" data-tier="high" style="opacity: 1;" onclick="selectContractPoint('Customer B', 70, 65, 'HIGH', 'Incident response coordination workflow misaligned', 'Tomorrow 9:00 AM', 'Security Operations')">
 <circle class="transition-all group-hover:scale-125 origin-[480px_125px]" cx="480" cy="125" fill="#336851" r="7"></circle>
 <rect fill="#336851" height="18" rx="4" width="95" x="415" y="98"></rect>
 <text fill="#ffffff" font-family="JetBrains Mono" font-size="9" font-weight="600" text-anchor="middle" x="462" y="111">Customer B • 65</text>
 </g>
 <!-- 5. Customer C: Impact: 55 => x=390, Risk: 48 => y = 300 - (48/100*270) = 170.4 [MEDIUM] -->
-<g class="scatter-node medium cursor-pointer group" onclick="selectContractPoint('Customer C', 55, 48, 'MEDIUM', 'Semi-annual SOC2 report renewal timeline', '15 Oct 2026', 'Compliance')">
+<g class="scatter-node medium cursor-pointer group" data-tier="medium" style="opacity: 1;" onclick="selectContractPoint('Customer C', 55, 48, 'MEDIUM', 'Semi-annual SOC2 report renewal timeline', '15 Oct 2026', 'Compliance')">
 <circle class="transition-all group-hover:scale-125 origin-[390px_170px]" cx="390" cy="170" fill="#6f7a73" r="6.5"></circle>
 <rect fill="#416656" height="18" rx="4" width="95" x="330" y="180"></rect>
 <text fill="#ffffff" font-family="JetBrains Mono" font-size="9" font-weight="600" text-anchor="middle" x="377" y="193">Customer C • 48</text>
 </g>
 <!-- 6. Customer F: Impact: 60 => x=420, Risk: 45 => y = 300 - (45/100*270) = 178.5 [MEDIUM] -->
-<g class="scatter-node medium cursor-pointer group" onclick="selectContractPoint('Customer F', 60, 45, 'MEDIUM', 'Subprocessor approval lead time clause', '3 weeks', 'Legal')">
+<g class="scatter-node medium cursor-pointer group" data-tier="medium" style="opacity: 1;" onclick="selectContractPoint('Customer F', 60, 45, 'MEDIUM', 'Subprocessor approval lead time clause', '3 weeks', 'Legal')">
 <circle class="transition-all group-hover:scale-125 origin-[420px_179px]" cx="420" cy="179" fill="#6f7a73" r="6"></circle>
 <text fill="#3f4943" font-family="JetBrains Mono" font-size="9" x="430" y="176">Customer F</text>
 </g>
 <!-- 7. Customer D: Impact: 35 => x=270, Risk: 22 => y = 300 - (22/100*270) = 240.6 [LOW] -->
-<g class="scatter-node low cursor-pointer group" onclick="selectContractPoint('Customer D', 35, 22, 'LOW', 'Annual renewal SLA auto-extension verification', '05 Dec 2025', 'Legal')">
+<g class="scatter-node low cursor-pointer group" data-tier="low" style="opacity: 1;" onclick="selectContractPoint('Customer D', 35, 22, 'LOW', 'Annual renewal SLA auto-extension verification', '05 Dec 2025', 'Legal')">
 <circle class="transition-all group-hover:scale-125 origin-[270px_241px]" cx="270" cy="241" fill="#176b4d" r="6"></circle>
 <text fill="#176b4d" font-family="JetBrains Mono" font-size="9" x="280" y="238">Customer D</text>
 </g>
 <!-- 8. Customer G: Impact: 40 => x=300, Risk: 28 => y = 300 - (28/100*270) = 224.4 [LOW] -->
-<g class="scatter-node low cursor-pointer group" onclick="selectContractPoint('Customer G', 40, 28, 'LOW', 'Quarterly uptime report reconciliation', 'Next month', 'IT Operations')">
+<g class="scatter-node low cursor-pointer group" data-tier="low" style="opacity: 1;" onclick="selectContractPoint('Customer G', 40, 28, 'LOW', 'Quarterly uptime report reconciliation', 'Next month', 'IT Operations')">
 <circle class="transition-all group-hover:scale-125 origin-[300px_224px]" cx="300" cy="224" fill="#176b4d" r="5.5"></circle>
 <text fill="#176b4d" font-family="JetBrains Mono" font-size="9" x="310" y="221">Customer G</text>
 </g>
 <!-- 9. Customer H: Impact: 25 => x=210, Risk: 18 => y = 300 - (18/100*270) = 251.4 [LOW] -->
-<g class="scatter-node low cursor-pointer group" onclick="selectContractPoint('Customer H', 25, 18, 'LOW', 'Standard NDA expiration check', 'Q2 2027', 'Legal')">
+<g class="scatter-node low cursor-pointer group" data-tier="low" style="opacity: 1;" onclick="selectContractPoint('Customer H', 25, 18, 'LOW', 'Standard NDA expiration check', 'Q2 2027', 'Legal')">
 <circle class="transition-all group-hover:scale-125 origin-[210px_251px]" cx="210" cy="251" fill="#176b4d" r="5.5"></circle>
 <text fill="#176b4d" font-family="JetBrains Mono" font-size="9" x="160" y="265">Customer H • 18</text>
 </g>
@@ -2097,8 +2097,10 @@ RETURN c, o, r, p;</code></pre>
 </div>
 </div>
 </div>
+<!-- Main Graph & Inspection Panel Layout -->
+<div class="flex flex-col lg:flex-row gap-space-md items-start">
 <!-- The Scatter Plot Canvas Area -->
-<div class="relative w-full h-[420px] bg-surface-container-lowest rounded-xl p-4 overflow-hidden select-none">
+<div class="relative flex-1 min-w-0 w-full h-[420px] bg-surface-container-lowest rounded-xl p-4 overflow-hidden select-none">
 <!-- Background Quadrant Shading -->
 <div class="absolute inset-x-8 inset-y-8 grid grid-cols-2 grid-rows-2 pointer-events-none opacity-40">
 <!-- Top Left: Low Impact / High Risk -->
@@ -2209,8 +2211,9 @@ RETURN c, o, r, p;</code></pre>
 <text class="font-code-sm text-[10px] fill-[#005138] select-none" text-anchor="middle" x="180" y="341">Cust H (11)</text>
 </g>
 </svg>
+</div>
 <!-- Floating Tooltip HUD Card (Contextual Preview) -->
-<div class="absolute top-6 right-6 w-72 bg-surface-bright/95 backdrop-blur-md rounded-xl p-3.5 shadow-md z-20 flex flex-col gap-2 transition-all duration-200" id="scatterHud">
+<div class="w-full lg:w-72 bg-surface-container-lowest rounded-xl p-3.5 shadow-xs border border-outline-variant/30 flex flex-col gap-2 shrink-0 transition-all duration-200" id="scatterHud">
 <div class="flex items-center justify-between">
 <div class="flex items-center gap-1.5">
 <span class="w-2.5 h-2.5 rounded-full bg-error animate-ping" id="hudPing"></span>

@@ -246,17 +246,26 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.className = "px-2.5 py-1 rounded font-semibold bg-surface-container-lowest text-primary shadow-xs";
       }
 
-      const allNodes = document.querySelectorAll('.scatter-node');
+      const allNodes = document.querySelectorAll('#section-dashboard .scatter-node');
       allNodes.forEach(node => {
-        if (category === 'all') {
+        if (category === 'all' || node.classList.contains(category)) {
           node.style.display = 'inline';
-        } else if (node.classList.contains(category)) {
-          node.style.display = 'inline';
+          node.style.opacity = '1';
+          node.style.pointerEvents = 'auto';
         } else {
           node.style.display = 'none';
         }
       });
     }
+
+    // Ensure dashboard scatter nodes are explicitly visible and interactive on load
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('#section-dashboard .scatter-node').forEach(node => {
+        node.style.opacity = '1';
+        node.style.display = 'inline';
+        node.style.pointerEvents = 'auto';
+      });
+    });
 
     // Interactive Alert micro-actions
     function handleNotifyAlert(btn) {
@@ -1378,7 +1387,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.contractData = contractData;
 
   // 10. Wire SVG Nodes Hover Preview and Click
-  document.querySelectorAll('.scatter-node').forEach(node => {
+  document.querySelectorAll('#section-risk-intelligence .scatter-node').forEach(node => {
     const contractKey = node.getAttribute('data-contract');
     node.addEventListener('mouseenter', () => {
       updateScatterHudPreview(contractKey);
@@ -1405,7 +1414,7 @@ document.addEventListener('DOMContentLoaded', () => {
       let visibleCount = 0;
       let firstMatchingKey = null;
 
-      document.querySelectorAll('.scatter-node').forEach(node => {
+      document.querySelectorAll('#section-risk-intelligence .scatter-node').forEach(node => {
         const nodeTier = node.getAttribute('data-tier');
         const nodeKey = node.getAttribute('data-contract');
         if (filter === 'all' || nodeTier === filter) {
@@ -1436,7 +1445,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (!query) {
         // Restore active tier filter
-        document.querySelectorAll('.scatter-node').forEach(node => {
+        document.querySelectorAll('#section-risk-intelligence .scatter-node').forEach(node => {
           const nodeTier = node.getAttribute('data-tier');
           if (currentTierFilter === 'all' || nodeTier === currentTierFilter) {
             node.style.opacity = '1';
@@ -1452,7 +1461,7 @@ document.addEventListener('DOMContentLoaded', () => {
       let matchCount = 0;
       let firstMatchKey = null;
 
-      document.querySelectorAll('.scatter-node').forEach(node => {
+      document.querySelectorAll('#section-risk-intelligence .scatter-node').forEach(node => {
         const key = node.getAttribute('data-contract');
         const item = contractData[key];
         const searchTarget = (key + ' ' + (item?.name || '') + ' ' + (item?.clause || '') + ' ' + (item?.contractOwner || '') + ' ' + (item?.finding || '') + ' ' + (item?.tag || '')).toLowerCase();
