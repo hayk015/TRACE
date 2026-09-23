@@ -51,15 +51,25 @@ cp .env.example .env
 # Edit .env with your database URLs and local Ollama settings
 ```
 
-Before using TRACE Copilot, start the local model:
+For local development, start Ollama and choose it in `.env`:
 
 ```bash
 ollama pull llama3.1
 ollama serve
 ```
 
-The backend uses `OLLAMA_BASE_URL` and `OLLAMA_MODEL` from `.env`; no hosted
-LLM API key is required.
+```text
+LLM_PROVIDER=ollama
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=llama3.1
+```
+
+For a hosted backend (including a backend paired with a Vercel frontend), use an
+OpenAI-compatible provider such as Groq instead. Set `LLM_PROVIDER=openai`,
+`OPENAI_BASE_URL`, `OPENAI_MODEL`, and `OPENAI_API_KEY` in the backend host's
+environment settings. The API key must remain on the backend and must not use a
+`NEXT_PUBLIC_` name. See the repository's `VERCEL_DEPLOYMENT.md` for the full
+frontend/backend deployment steps.
 
 ### 3. Initialize Databases
 

@@ -14,6 +14,8 @@ env/
 
 # Backend
 backend/.env
+backend/*firebase*.json
+backend/serviceAccount*.json
 backend/data/sample_documents/*
 !backend/data/sample_documents/.gitkeep
 backend/data/legal_sources/*
@@ -25,6 +27,7 @@ backend/uploads/*
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+frontend/.env.local
 
 # IDEs
 .vscode/

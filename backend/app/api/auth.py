@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from jose import jwt
 import bcrypt
 from app.database import get_db
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.user import UserCreate, UserResponse, Token
 from app.config import settings
 from app.dependencies import get_current_user
@@ -34,13 +34,28 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
     return encoded_jwt
 
+DEMO_USERS: dict[str, User] = {
+    settings.DEMO_LOGIN_EMAIL: User(
+        id=UUID("00000000-0000-0000-0000-000000000001"),
+        email=settings.DEMO_LOGIN_EMAIL,
+        hashed_password=get_password_hash(settings.DEMO_LOGIN_PASSWORD),
+        full_name="John Doe",
+        role=UserRole.ANALYST if hasattr(UserRole, "ANALYST") else "ANALYST",
+        is_active=True,
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
+    )
+}
+
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def register(user_in: UserCreate, db: Optional[AsyncSession] = Depends(get_db)):
     if db is None:
         if not settings.DEMO_MODE:
             raise HTTPException(status_code=503, detail="Registration is unavailable while the database is offline")
-        return User(
-            id=UUID("00000000-0000-0000-0000-000000000001"),
+        if user_in.email in DEMO_USERS:
+            raise HTTPException(status_code=400, detail="Email already registered")
+        new_user = User(
+            id=UUID(int=len(DEMO_USERS) + 1),
             email=user_in.email,
             hashed_password=get_password_hash(user_in.password),
             full_name=user_in.full_name,
@@ -49,6 +64,16 @@ async def register(user_in: UserCreate, db: Optional[AsyncSession] = Depends(get
             created_at=datetime.now(timezone.utc),
             updated_at=datetime.now(timezone.utc),
         )
+        DEMO_USERS[user_in.email] = new_user
+        try:
+            from app.firebase_service import is_firebase_available, sync_user_to_firestore
+            if is_firebase_available():
+                role_val = new_user.role.value if hasattr(new_user.role, "value") else str(new_user.role)
+                sync_user_to_firestore(uid=str(new_user.id), email=new_user.email, full_name=new_user.full_name, role=role_val)
+        except Exception:
+            pass
+        return new_user
+
     result = await db.execute(select(User).where(User.email == user_in.email))
     if result.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Email already registered")
@@ -62,25 +87,28 @@ async def register(user_in: UserCreate, db: Optional[AsyncSession] = Depends(get
     db.add(user)
     await db.commit()
     await db.refresh(user)
+    DEMO_USERS[user.email] = user
+    try:
+        from app.firebase_service import is_firebase_available, sync_user_to_firestore
+        if is_firebase_available():
+            role_val = user.role.value if hasattr(user.role, "value") else str(user.role)
+            sync_user_to_firestore(uid=str(user.id), email=user.email, full_name=user.full_name, role=role_val)
+    except Exception:
+        pass
     return user
 
 @router.post("/login", response_model=Token)
 async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Optional[AsyncSession] = Depends(get_db)):
-    if db is None:
-        if not settings.DEMO_MODE or form_data.username != settings.DEMO_LOGIN_EMAIL or form_data.password != settings.DEMO_LOGIN_PASSWORD:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Incorrect email or password",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-        access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-        access_token = create_access_token(
-            data={"sub": form_data.username, "user_id": "00000000-0000-0000-0000-000000000001", "role": "ANALYST"},
-            expires_delta=access_token_expires
-        )
-        return {"access_token": access_token, "token_type": "bearer"}
-    result = await db.execute(select(User).where(User.email == form_data.username))
-    user = result.scalar_one_or_none()
+    user = None
+    if db is not None:
+        result = await db.execute(select(User).where(User.email == form_data.username))
+        user = result.scalar_one_or_none()
+    
+    if user is None and settings.DEMO_MODE:
+        user = DEMO_USERS.get(form_data.username)
+        # Ensure default demo user exists
+        if user is None and form_data.username == settings.DEMO_LOGIN_EMAIL:
+            user = DEMO_USERS.get(settings.DEMO_LOGIN_EMAIL)
     
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
@@ -90,8 +118,10 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Optional[A
         )
     
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    role_val = user.role.value if hasattr(user.role, "value") else str(user.role)
     access_token = create_access_token(
-        data={"sub": user.email, "user_id": str(user.id), "role": user.role.value}, expires_delta=access_token_expires
+        data={"sub": user.email, "user_id": str(user.id), "role": role_val},
+        expires_delta=access_token_expires
     )
     return {"access_token": access_token, "token_type": "bearer"}
 

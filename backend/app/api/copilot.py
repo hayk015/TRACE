@@ -1,4 +1,4 @@
-"""Evidence-grounded Copilot backed by local Llama 3.1 through Ollama."""
+"""Evidence-grounded Copilot backed by the configured cloud or Ollama provider."""
 
 from __future__ import annotations
 
@@ -17,6 +17,22 @@ from app.neo4j_service import fetch_graph
 from app.retrieval import finding_records, keyword_retrieve, legal_rule_records, workspace_evidence_records
 
 router = APIRouter()
+
+
+def _provider_name() -> str:
+    """Return a user-facing label for the configured model provider."""
+    provider = settings.LLM_PROVIDER.lower().strip()
+    if provider == "openai":
+        return "openai-compatible"
+    if settings.OLLAMA_BASE_URL.startswith("https://"):
+        return "ollama-cloud"
+    return "local-ollama"
+
+
+def _active_model() -> str:
+    if settings.LLM_PROVIDER.lower().strip() == "openai":
+        return settings.OPENAI_MODEL
+    return settings.OLLAMA_MODEL
 
 
 class Citation(BaseModel):
@@ -307,7 +323,7 @@ async def _answer(message: ChatMessage) -> ChatResponse:
     if not retrieved:
         return _offline_response([], [], "No records matched the keyword retrieval query.", graph_source, graph_references)
     confidence, risk, authority, actions = _metadata(findings)
-    model_name = message.model or settings.OLLAMA_MODEL
+    model_name = message.model or _active_model()
     try:
         response = await llm_service.complete(
             _prompt(message.message, evidence, rules, findings, graph),
@@ -316,7 +332,7 @@ async def _answer(message: ChatMessage) -> ChatResponse:
         return ChatResponse(
             response=response,
             reasoning_summary=(
-                f"Generated locally with {model_name} from {len(retrieved)} retrieved TRACE record(s), "
+                f"Generated with {_provider_name()} model {model_name} from {len(retrieved)} retrieved TRACE record(s), "
                 f"including {len(graph_references)} knowledge-graph reference(s) from {graph_source}. "
                 "Citations were verified from stored source records."
             ),
@@ -328,10 +344,10 @@ async def _answer(message: ChatMessage) -> ChatResponse:
             graph_context_used=bool(graph_references),
             graph_source=graph_source,
             graph_references=graph_references,
-            provider="local-llama",
+            provider=_provider_name(),
         )
     except Exception as exc:
-        return _offline_response(citations, findings, f"Ollama error: {type(exc).__name__}.", graph_source, graph_references)
+        return _offline_response(citations, findings, f"{_provider_name()} request failed: {type(exc).__name__}.", graph_source, graph_references)
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -343,12 +359,13 @@ async def copilot_chat(message: ChatMessage):
 @router.get("/status")
 async def copilot_status():
     health = await llm_service.check_health()
+    is_openai = settings.LLM_PROVIDER.lower().strip() == "openai"
     return {
         "status": "online" if health.get("status") == "connected" else "offline",
-        "provider": "ollama",
-        "model": settings.OLLAMA_MODEL,
-        "base_url": settings.OLLAMA_BASE_URL,
-        "has_api_key": bool(settings.OLLAMA_API_KEY),
+        "provider": _provider_name(),
+        "model": _active_model(),
+        "base_url": settings.OPENAI_BASE_URL if is_openai else settings.OLLAMA_BASE_URL,
+        "has_api_key": bool(settings.OPENAI_API_KEY if is_openai else settings.OLLAMA_API_KEY),
         "details": health,
     }
 
@@ -357,7 +374,7 @@ async def copilot_status():
 async def copilot_models():
     health = await llm_service.check_health()
     return {
-        "active_model": settings.OLLAMA_MODEL,
+        "active_model": _active_model(),
         "models": health.get("available_models", []),
     }
 
@@ -368,7 +385,7 @@ async def copilot_stream(message: ChatMessage):
     retrieved = evidence + rules + findings + graph
     citations = _citations(retrieved)
     confidence, risk, authority, actions = _metadata(findings)
-    model_name = message.model or settings.OLLAMA_MODEL
+    model_name = message.model or _active_model()
 
     async def events():
         def event(payload: dict[str, Any]) -> str:
@@ -382,7 +399,7 @@ async def copilot_stream(message: ChatMessage):
             yield event({"type": "citations", "citations": []})
             yield event({"type": "done", "provider": fallback.provider})
             return
-        yield event({"type": "status", "message": f"Generating with local {model_name}…"})
+        yield event({"type": "status", "message": f"Generating with {_provider_name()} model {model_name}…"})
         try:
             async for token in llm_service.stream(
                 _prompt(message.message, evidence, rules, findings, graph),
@@ -400,9 +417,9 @@ async def copilot_stream(message: ChatMessage):
                 "graph_references": [item.model_dump() for item in graph_references],
             })
             yield event({"type": "citations", "citations": [item.model_dump() for item in citations]})
-            yield event({"type": "done", "provider": "local-llama"})
+            yield event({"type": "done", "provider": _provider_name()})
         except Exception as exc:
-            fallback = _offline_response(citations, findings, f"Ollama error: {type(exc).__name__}.", graph_source, graph_references)
+            fallback = _offline_response(citations, findings, f"{_provider_name()} request failed: {type(exc).__name__}.", graph_source, graph_references)
             yield event({"type": "token", "content": fallback.response})
             yield event({"type": "metadata", "graph_context_used": fallback.graph_context_used, "graph_source": fallback.graph_source, "graph_references": [item.model_dump() for item in fallback.graph_references]})
             yield event({"type": "citations", "citations": [item.model_dump() for item in citations]})

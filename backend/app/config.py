@@ -23,7 +23,20 @@ class Settings(BaseSettings):
     OLLAMA_API_KEY: str | None = None
     OLLAMA_TIMEOUT_SECONDS: float = 120.0
     OLLAMA_MAX_TOKENS: int = 96
-    
+
+    # LLM Provider selection: "ollama" (default) or "openai" (any OpenAI-compatible API)
+    LLM_PROVIDER: str = "ollama"
+    # Used when LLM_PROVIDER=openai — set to your provider's base URL:
+    # Groq:       https://api.groq.com/openai/v1
+    # Together:   https://api.together.xyz/v1
+    # OpenAI:     https://api.openai.com/v1
+    # OpenRouter: https://openrouter.ai/api/v1
+    OPENAI_BASE_URL: str = "https://api.groq.com/openai/v1"
+    OPENAI_API_KEY: str = ""
+    OPENAI_MODEL: str = "llama-3.1-8b-instant"
+    OPENAI_TIMEOUT_SECONDS: float = 60.0
+    OPENAI_MAX_TOKENS: int = 512
+
     DOCUMENT_WATCH_DIRS: str = "./data/sample_documents"
     LEGAL_SOURCE_DIRS: str = "./data/legal_sources"
     TESSERACT_CMD: str = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
@@ -39,6 +52,12 @@ class Settings(BaseSettings):
     # The default allows all Vercel preview and production deployments.
     # Set to an empty string to disable regex matching.
     FRONTEND_ORIGIN_REGEX: str = r"https://.*\.vercel\.app"
+
+    # Firebase Settings
+    FIREBASE_CREDENTIALS_PATH: str | None = "./trace-d9c77-firebase-adminsdk-fbsvc-73c4eacab7.json"
+    FIREBASE_CREDENTIALS_JSON: str | None = None
+    FIREBASE_PROJECT_ID: str = "trace-d9c77"
+    FIREBASE_STORAGE_BUCKET: str = "trace-d9c77.appspot.com"
 
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[1] / ".env",

@@ -24,6 +24,7 @@ dependencies = [
     "taskiq-fastapi",
     "taskiq-redis",
     "redis",
+    "firebase-admin",
     "pytesseract",
     "pillow",
 ]

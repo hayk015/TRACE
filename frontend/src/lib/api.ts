@@ -29,11 +29,19 @@ class ApiClient {
     this.baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/v1';
   }
 
-  private getHeaders(includeJson = true): HeadersInit {
+  private async getHeaders(includeJson = true): Promise<HeadersInit> {
     const headers: HeadersInit = includeJson ? { 'Content-Type': 'application/json' } : {};
     if (typeof window !== 'undefined') {
       const token = localStorage.getItem('trace_token');
       if (token) headers['Authorization'] = `Bearer ${token}`;
+      else {
+        try {
+          const { auth, isFirebaseConfigured } = await import('@/lib/firebase')
+          if (isFirebaseConfigured && auth.currentUser) {
+            headers['Authorization'] = `Bearer ${await auth.currentUser.getIdToken()}`
+          }
+        } catch { /* Firebase is optional for local/demo auth. */ }
+      }
     }
     return headers;
   }
@@ -43,7 +51,7 @@ class ApiClient {
     const isEncodedForm = typeof URLSearchParams !== 'undefined' && options.body instanceof URLSearchParams;
     const response = await fetch(`${this.baseUrl}${endpoint}`, {
       ...options,
-      headers: { ...this.getHeaders(!isFormData && !isEncodedForm), ...(options.headers || {}) },
+      headers: { ...await this.getHeaders(!isFormData && !isEncodedForm), ...(options.headers || {}) },
     });
     if (!response.ok) {
       const detail = await response.text();
@@ -106,7 +114,7 @@ class ApiClient {
   async streamCopilotMessage(message: string, onEvent: (event: CopilotStreamEvent) => void, context?: any): Promise<void> {
     const response = await fetch(`${this.baseUrl}/copilot/stream`, {
       method: 'POST',
-      headers: this.getHeaders(),
+      headers: await this.getHeaders(),
       body: JSON.stringify({ message, context }),
     });
     if (!response.ok) {
@@ -146,6 +154,40 @@ class ApiClient {
 
   async resetDemoWorkspace(): Promise<{ status: string }> {
     return this.request('/dashboard/demo/reset', { method: 'POST' });
+  }
+
+  // Firebase Integration Endpoints
+  async getFirebaseStatus(): Promise<{ firebase_connected: boolean; features: Record<string, boolean> }> {
+    return this.request('/firebase/status');
+  }
+
+  async syncFirebaseAuth(idToken: string, fullName?: string, role: string = 'ANALYST') {
+    return this.request('/firebase/auth/sync', {
+      method: 'POST',
+      body: JSON.stringify({ id_token: idToken, full_name: fullName, role }),
+    });
+  }
+
+  async syncNeo4jGraphToFirebase(snapshotId?: string, reportId?: string) {
+    return this.request('/firebase/graph/sync', {
+      method: 'POST',
+      body: JSON.stringify({ snapshot_id: snapshotId, report_id: reportId }),
+    });
+  }
+
+  async getLatestGraphFromFirebase(): Promise<GraphResponse> {
+    return this.request('/firebase/graph/latest');
+  }
+
+  async savePolicyReportToFirebase(report: any) {
+    return this.request('/firebase/reports', {
+      method: 'POST',
+      body: JSON.stringify(report),
+    });
+  }
+
+  async getPolicyReportsFromFirebase(limit: number = 50) {
+    return this.request(`/firebase/reports?limit=${limit}`);
   }
 }
 

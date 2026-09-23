@@ -1,40 +1,192 @@
 
 // ==========================================
-// LOGIN & LOGOUT HANDLER
+// LOGIN & CREDENTIALS CREATION HANDLER
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
     const loginBtn = document.getElementById('login-btn');
+    const signupBtn = document.getElementById('signup-btn');
     const loginPage = document.getElementById('login-page');
     const appShell = document.getElementById('app-shell');
     const loginEmail = document.getElementById('login-email');
     const loginPassword = document.getElementById('login-password');
+    const signupName = document.getElementById('signup-name');
+    const signupEmail = document.getElementById('signup-email');
+    const signupRole = document.getElementById('signup-role');
+    const signupPassword = document.getElementById('signup-password');
+    const signupConfirm = document.getElementById('signup-confirm');
     const logoutBtn = document.getElementById('logout-btn');
 
-    function performLogin() {
+    const tabSignIn = document.getElementById('tab-btn-signin');
+    const tabSignUp = document.getElementById('tab-btn-signup');
+    const signinForm = document.getElementById('signin-form');
+    const signupForm = document.getElementById('signup-form');
+    const authAlert = document.getElementById('auth-alert');
+    const switchToSignup = document.getElementById('switch-to-signup');
+    const switchToSignin = document.getElementById('switch-to-signin');
+
+    function showAuthAlert(msg, isError = true) {
+        if (!authAlert) return;
+        authAlert.className = isError
+            ? 'mb-4 p-3 rounded-lg font-body-sm text-body-sm flex items-start gap-2 bg-error-container/60 text-error border border-error/20'
+            : 'mb-4 p-3 rounded-lg font-body-sm text-body-sm flex items-start gap-2 bg-primary-container/20 text-primary border border-primary/20';
+        const icon = isError ? 'error' : 'check_circle';
+        authAlert.innerHTML = `<span class="material-symbols-outlined text-[18px] shrink-0">${icon}</span><span>${msg}</span>`;
+        authAlert.classList.remove('hidden');
+    }
+
+    function clearAuthAlert() {
+        if (authAlert) {
+            authAlert.innerHTML = '';
+            authAlert.classList.add('hidden');
+        }
+    }
+
+    function setTab(tab) {
+        clearAuthAlert();
+        if (tab === 'signin') {
+            tabSignIn?.classList.add('text-primary', 'font-semibold', 'border-primary');
+            tabSignIn?.classList.remove('text-on-surface-variant', 'border-transparent');
+            tabSignUp?.classList.remove('text-primary', 'font-semibold', 'border-primary');
+            tabSignUp?.classList.add('text-on-surface-variant', 'border-transparent');
+            signinForm?.classList.remove('hidden');
+            signupForm?.classList.add('hidden');
+        } else {
+            tabSignUp?.classList.add('text-primary', 'font-semibold', 'border-primary');
+            tabSignUp?.classList.remove('text-on-surface-variant', 'border-transparent');
+            tabSignIn?.classList.remove('text-primary', 'font-semibold', 'border-primary');
+            tabSignIn?.classList.add('text-on-surface-variant', 'border-transparent');
+            signupForm?.classList.remove('hidden');
+            signinForm?.classList.add('hidden');
+        }
+    }
+
+    tabSignIn?.addEventListener('click', () => setTab('signin'));
+    tabSignUp?.addEventListener('click', () => setTab('signup'));
+    switchToSignup?.addEventListener('click', () => setTab('signup'));
+    switchToSignin?.addEventListener('click', () => setTab('signin'));
+
+    function updateProfileDisplay(user) {
+        if (!user) return;
+        const name = user.full_name || user.email?.split('@')[0] || 'User';
+        let role = 'Compliance Analyst';
+        if (user.role === 'COMPLIANCE_OFFICER') role = 'Compliance Officer';
+        else if (user.role === 'LEGAL_COUNSEL') role = 'Legal Counsel';
+        else if (user.role === 'ADMIN') role = 'System Administrator';
+        else if (user.role) role = user.role;
+
+        const headerName = document.getElementById('header-user-name');
+        const headerRole = document.getElementById('header-user-role');
+        const dropName = document.getElementById('dropdown-user-name');
+        const dropEmail = document.getElementById('dropdown-user-email');
+        if (headerName) headerName.textContent = name;
+        if (headerRole) headerRole.textContent = role;
+        if (dropName) dropName.textContent = name;
+        if (dropEmail) dropEmail.textContent = user.email || '';
+    }
+
+    // Restore saved user if already logged in
+    try {
+        const savedUser = JSON.parse(window.localStorage.getItem('trace_current_user') || 'null');
+        if (savedUser) updateProfileDisplay(savedUser);
+    } catch (_) {}
+
+    function completeLogin() {
         if (!loginPage || !appShell) return;
-        const completeLogin = () => {
-            loginPage.style.opacity = '0';
-            loginPage.style.transition = 'opacity 0.3s ease';
-            setTimeout(() => {
-                loginPage.style.display = 'none';
-                appShell.style.display = 'block';
-            }, 300);
-        };
-        if (window.traceLogin) {
-            loginBtn?.setAttribute('disabled', 'true');
-            window.traceLogin(loginEmail?.value || '', loginPassword?.value || '')
-                .then(completeLogin)
-                .finally(() => loginBtn?.removeAttribute('disabled'));
+        loginPage.style.opacity = '0';
+        loginPage.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => {
+            loginPage.style.display = 'none';
+            appShell.style.display = 'block';
+        }, 300);
+    }
+
+    async function performLogin() {
+        if (!loginPage || !appShell) return;
+        clearAuthAlert();
+        const email = loginEmail?.value?.trim();
+        const password = loginPassword?.value;
+        if (!email || !password) {
+            showAuthAlert('Please enter both email and password.', true);
             return;
         }
-        completeLogin();
+
+        if (loginBtn) {
+            loginBtn.setAttribute('disabled', 'true');
+            loginBtn.innerHTML = '<span class="material-symbols-outlined text-[18px] animate-spin">progress_activity</span><span>Signing In...</span>';
+        }
+
+        try {
+            if (window.traceLogin) {
+                const res = await window.traceLogin(email, password);
+                if (res && res.user) updateProfileDisplay(res.user);
+            }
+            document.cookie = 'trace_firebase_session=1; path=/; max-age=86400; SameSite=Lax';
+            completeLogin();
+        } catch (err) {
+            showAuthAlert(err.message || 'Incorrect email or password. Please try again.', true);
+        } finally {
+            if (loginBtn) {
+                loginBtn.removeAttribute('disabled');
+                loginBtn.innerHTML = '<span>Sign In to TRACE</span>';
+            }
+        }
     }
 
-    if (loginBtn) {
-        loginBtn.addEventListener('click', performLogin);
+    async function performRegister() {
+        if (!loginPage || !appShell) return;
+        clearAuthAlert();
+        const name = signupName?.value?.trim();
+        const email = signupEmail?.value?.trim();
+        const role = signupRole?.value || 'ANALYST';
+        const password = signupPassword?.value;
+        const confirm = signupConfirm?.value;
+
+        if (!name || !email || !password) {
+            showAuthAlert('Please fill in all required fields.', true);
+            return;
+        }
+        if (!email.includes('@') || !email.includes('.')) {
+            showAuthAlert('Please enter a valid email address.', true);
+            return;
+        }
+        if (password.length < 6) {
+            showAuthAlert('Password must be at least 6 characters.', true);
+            return;
+        }
+        if (password !== confirm) {
+            showAuthAlert('Passwords do not match. Please verify.', true);
+            return;
+        }
+
+        if (signupBtn) {
+            signupBtn.setAttribute('disabled', 'true');
+            signupBtn.innerHTML = '<span class="material-symbols-outlined text-[18px] animate-spin">progress_activity</span><span>Creating Account...</span>';
+        }
+
+        try {
+            if (window.traceRegister) {
+                const res = await window.traceRegister(name, email, role, password);
+                if (res && res.user) updateProfileDisplay(res.user);
+            }
+            document.cookie = 'trace_firebase_session=1; path=/; max-age=86400; SameSite=Lax';
+            showAuthAlert('Account created successfully! Opening workspace...', false);
+            setTimeout(() => {
+                completeLogin();
+            }, 600);
+        } catch (err) {
+            showAuthAlert(err.message || 'Registration failed. Please try again.', true);
+        } finally {
+            if (signupBtn) {
+                signupBtn.removeAttribute('disabled');
+                signupBtn.innerHTML = '<span>Create Account &amp; Log In</span>';
+            }
+        }
     }
 
-    // Submit login on Enter key
+    if (loginBtn) loginBtn.addEventListener('click', performLogin);
+    if (signupBtn) signupBtn.addEventListener('click', performRegister);
+
+    // Submit on Enter key
     [loginEmail, loginPassword].forEach(input => {
         input?.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
@@ -44,16 +196,29 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    [signupName, signupEmail, signupPassword, signupConfirm].forEach(input => {
+        input?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                performRegister();
+            }
+        });
+    });
+
     // Logout button handler
     if (logoutBtn) {
         logoutBtn.addEventListener('click', (e) => {
             e.preventDefault();
+            window.localStorage.removeItem('trace_token');
+            document.cookie = 'trace_firebase_session=; path=/; max-age=0; SameSite=Lax';
             const profileDrop = document.getElementById('profile-dropdown');
             if (profileDrop) profileDrop.classList.add('hidden');
             if (appShell) appShell.style.display = 'none';
             if (loginPage) {
                 loginPage.style.display = 'flex';
                 loginPage.style.opacity = '1';
+                setTab('signin');
+                clearAuthAlert();
             }
         });
     }
@@ -1591,8 +1756,35 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Helper to save generated reports to the real backend if connected
+  async function saveReportToTraceBackend(title, format) {
+    if (typeof window.traceApiRequest === 'function') {
+      try {
+        await window.traceApiRequest('/firebase/reports', {
+          method: 'POST',
+          body: JSON.stringify({
+            report_id: 'report_' + Date.now(),
+            title: title + ' (' + format + ')',
+            description: 'Generated portfolio risk dossier.',
+            status: 'GENERATED',
+            risk_score: 88,
+            conflict_confidence: 0.94,
+            priority: 'CRITICAL',
+            findings: []
+          })
+        });
+        if (typeof showTraceToast === 'function') {
+          showTraceToast('Report Generated', 'Report saved to workspace and synchronized with Firebase.', 'cloud_done');
+        }
+      } catch (e) {
+        console.error('Failed to sync report to backend:', e);
+      }
+    }
+  }
+
   // Format 1: Executive Brief (Markdown)
   document.getElementById('export-dossier-md-btn')?.addEventListener('click', () => {
+    saveReportToTraceBackend('Executive Risk Brief', 'Markdown');
     const md = `# TRACE Enterprise Governance: Executive Risk Intelligence Dossier
 **Generated:** ${new Date().toUTCString()}
 **Classification:** CONFIDENTIAL // CISO & GENERAL COUNSEL BRIEFING
@@ -1659,6 +1851,7 @@ The TRACE Governance Engine has identified **2 Critical Attention** obligations 
 
   // Format 2: Risk Register (CSV)
   document.getElementById('export-dossier-csv-btn')?.addEventListener('click', () => {
+    saveReportToTraceBackend('Risk Register', 'CSV');
     const csvRows = [
       ['Contract Name', 'Counterparty', 'Clause / Obligation', 'Risk Score', 'Risk Level', 'Financial Exposure', 'Mismatch Delta', 'Contract Owner', 'Deadline / SLA'],
       ['Customer A Enterprise Agreement', 'Customer A', 'Security Reporting Requirement Mismatch', '88 / 100', 'CRITICAL RISK', '$2.4M ARR exposure • Tier 1', 'Potential 20-Hour Obligation Gap', 'Security Operations', '2h remaining'],
@@ -1680,6 +1873,7 @@ The TRACE Governance Engine has identified **2 Critical Attention** obligations 
 
   // Format 3: Audit Matrix (JSON)
   document.getElementById('export-dossier-json-btn')?.addEventListener('click', () => {
+    saveReportToTraceBackend('Audit Matrix', 'JSON');
     const jsonPayload = {
       workspace: 'TRACE Enterprise Compliance Intelligence',
       engine_version: '4.8.2',
@@ -1707,6 +1901,7 @@ The TRACE Governance Engine has identified **2 Critical Attention** obligations 
 
   // Format 4: Printable HTML
   document.getElementById('export-dossier-html-btn')?.addEventListener('click', () => {
+    saveReportToTraceBackend('Printable Dossier', 'HTML');
     const htmlContent = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2317,7 +2512,80 @@ ${Object.entries(contractData).map(([k, v]) => `
         }
       }
     });
+
+    // 8. Assign Fallback Reviewer
+    document.getElementById('assign-reviewer-btn')?.addEventListener('click', () => {
+      const modal = document.getElementById('assign-fallback-reviewer-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    });
   })();
+
+// ==========================================
+// ASSIGN FALLBACK REVIEWER MODAL LOGIC
+// ==========================================
+(function initAssignReviewerModal() {
+  const modal = document.getElementById('assign-fallback-reviewer-modal');
+  const closeBtn = document.getElementById('close-assign-reviewer-modal-btn');
+  const cancelBtn = document.getElementById('cancel-assign-reviewer-btn');
+  const confirmBtn = document.getElementById('confirm-assign-reviewer-btn');
+  const confirmLabel = document.getElementById('assign-reviewer-btn-label');
+
+  function closeModal() {
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    // Reset confirm button state
+    if (confirmBtn) {
+      confirmBtn.disabled = false;
+      confirmBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+    }
+    if (confirmLabel) confirmLabel.textContent = 'Assign Reviewer';
+  }
+
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+
+  // Close on backdrop click
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+  }
+
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', () => {
+      const selected = document.querySelector('input[name="fallback-reviewer"]:checked');
+      if (!selected) {
+        if (typeof showTraceToast === 'function') {
+          showTraceToast('No Reviewer Selected', 'Please select a fallback reviewer before confirming.', 'error', 3000);
+        }
+        return;
+      }
+      const reviewer = selected.value;
+      const note = document.getElementById('reviewer-note')?.value?.trim();
+
+      // Loading state
+      confirmBtn.disabled = true;
+      confirmBtn.classList.add('opacity-75', 'cursor-not-allowed');
+      if (confirmLabel) confirmLabel.textContent = 'Assigning...';
+
+      setTimeout(() => {
+        closeModal();
+        if (typeof showTraceToast === 'function') {
+          showTraceToast(
+            'Fallback Reviewer Assigned',
+            `${reviewer} has been designated as the fallback reviewer for FIND-1024.${note ? ' Note: ' + note : ''}`,
+            'person_check',
+            5000
+          );
+        }
+      }, 900);
+    });
+  }
+})();
 
 // Interaction Logic
 document.addEventListener('DOMContentLoaded', () => {
@@ -2508,6 +2776,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         return response.json();
     }
+    window.traceApiRequest = request;
 
     function ensurePanel(sectionId, panelId) {
         const section = document.getElementById(sectionId);
@@ -2623,16 +2892,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const nameEl = document.getElementById('copilot-model-name');
         const tagEl = document.getElementById('copilot-engine-tag');
         if (!dot || !nameEl || !tagEl) return;
+        const provider = (statusData?.provider || 'ollama').toLowerCase();
+        const isOpenAI = provider === 'openai';
+        const defaultModel = isOpenAI ? 'llama-3.1-8b-instant' : 'llama3.1';
         if (statusData && statusData.status === 'online') {
             dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
-            nameEl.textContent = statusData.model || 'llama3.1';
+            nameEl.textContent = statusData.model || defaultModel;
             tagEl.className = 'text-[10px] px-1.5 py-0.5 rounded bg-secondary-container text-primary font-medium';
-            tagEl.textContent = statusData.has_api_key ? 'Ollama (Auth)' : 'Ollama Online';
+            tagEl.textContent = isOpenAI ? 'Cloud LLM Online' : (statusData.has_api_key ? 'Ollama (Auth)' : 'Ollama Online');
         } else {
             dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-            nameEl.textContent = statusData?.model || 'llama3.1';
+            nameEl.textContent = statusData?.model || defaultModel;
             tagEl.className = 'text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium';
-            tagEl.textContent = 'Ollama Standby';
+            tagEl.textContent = isOpenAI ? 'Cloud LLM Standby' : 'Ollama Standby';
         }
     }
 
@@ -2656,12 +2928,59 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const body = new URLSearchParams({ username: email, password });
             const response = await request('/auth/login', { method: 'POST', body });
-            if (response.access_token) window.localStorage.setItem('trace_token', response.access_token);
+            if (response && response.access_token) {
+                window.localStorage.setItem('trace_token', response.access_token);
+                let userData = null;
+                try {
+                    userData = await request('/auth/me', {
+                        headers: { 'Authorization': `Bearer ${response.access_token}` }
+                    });
+                } catch (_) {}
+                if (!userData) {
+                    const localUsers = JSON.parse(window.localStorage.getItem('trace_registered_users') || '{}');
+                    userData = localUsers[email] || { email, full_name: email.split('@')[0], role: 'ANALYST' };
+                }
+                window.localStorage.setItem('trace_current_user', JSON.stringify(userData));
+                return { success: true, user: userData };
+            }
         } catch (error) {
-            // Keep the design shell usable in offline/demo mode. Live panels
-            // will show the API state independently after the workspace opens.
+            const localUsers = JSON.parse(window.localStorage.getItem('trace_registered_users') || '{}');
+            if (localUsers[email] && localUsers[email].password === password) {
+                const u = localUsers[email];
+                window.localStorage.setItem('trace_current_user', JSON.stringify(u));
+                return { success: true, user: u };
+            }
+            if (email === 'demo@trace.ai' && password === 'password123') {
+                const demoUser = { email: 'demo@trace.ai', full_name: 'John Doe', role: 'ANALYST' };
+                window.localStorage.setItem('trace_current_user', JSON.stringify(demoUser));
+                return { success: true, user: demoUser };
+            }
+            let msg = 'Incorrect email or password.';
+            try {
+                const parsed = JSON.parse(error.message);
+                if (parsed.detail) msg = parsed.detail;
+            } catch (_) {}
+            throw new Error(msg);
         }
-        return true;
+        throw new Error('Incorrect email or password.');
+    };
+
+    window.traceRegister = async function(fullName, email, role, password) {
+        const localUsers = JSON.parse(window.localStorage.getItem('trace_registered_users') || '{}');
+        const userObj = { email, full_name: fullName, role, password };
+        localUsers[email] = userObj;
+        window.localStorage.setItem('trace_registered_users', JSON.stringify(localUsers));
+
+        try {
+            await request('/auth/register', {
+                method: 'POST',
+                body: JSON.stringify({ email, password, full_name: fullName, role }),
+            });
+        } catch (e) {
+            console.warn('Backend register sync notice:', e.message);
+        }
+
+        return await window.traceLogin(email, password);
     };
 
     window.loadLiveData = loadLiveData;
@@ -3536,6 +3855,21 @@ MERGE (t)-[:ASSIGNED_TO]->(o);
 
   // Download Breach Summary CSV
   downloadOverdueReportBtn?.addEventListener('click', () => {
+    if (typeof window.traceApiRequest === 'function') {
+      window.traceApiRequest('/firebase/reports', {
+        method: 'POST',
+        body: JSON.stringify({
+          report_id: 'report_breach_' + Date.now(),
+          title: 'Breach Summary Report (CSV)',
+          description: 'Automated overdue obligations summary.',
+          status: 'GENERATED',
+          risk_score: 91,
+          conflict_confidence: 0.98,
+          priority: 'HIGH',
+          findings: []
+        })
+      }).catch(console.error);
+    }
     const rows = [
       ['Obligation ID', 'Title', 'Type', 'Source', 'Clause', 'Owner', 'Due Date', 'Status', 'Penalty Exposure'],
       ['OBL-882', 'CERT-In Quarterly Audit Submission', 'Statutory', 'CERT-In Directions 2022', 'Section 70B', 'R. Chandra', '2026-09-15', '4 days overdue', 'IT Act Penalty up to 1 Crore'],

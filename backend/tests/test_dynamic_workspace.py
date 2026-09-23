@@ -160,6 +160,38 @@ async def test_auth_requires_credentials_and_rejects_wrong_demo_password(standal
 
 
 @pytest.mark.asyncio
+async def test_register_and_login_with_new_credentials(standalone_client):
+    reg = await standalone_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "newuser@trace.ai",
+            "password": "securepassword123",
+            "full_name": "New Compliance User",
+            "role": "ANALYST",
+        },
+    )
+    assert reg.status_code == 201
+    assert reg.json()["email"] == "newuser@trace.ai"
+    assert reg.json()["full_name"] == "New Compliance User"
+
+    # Login with the newly created credentials
+    login_res = await standalone_client.post(
+        "/api/v1/auth/login",
+        data={"username": "newuser@trace.ai", "password": "securepassword123"},
+    )
+    assert login_res.status_code == 200
+    token = login_res.json()["access_token"]
+
+    # Verify /me with token
+    me = await standalone_client.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert me.status_code == 200
+    assert me.json()["email"] == "newuser@trace.ai"
+    assert me.json()["full_name"] == "New Compliance User"
+
+
+@pytest.mark.asyncio
 async def test_invalid_bearer_token_is_rejected(standalone_client):
     response = await standalone_client.get(
         "/api/v1/auth/me", headers={"Authorization": "Bearer definitely-invalid"}

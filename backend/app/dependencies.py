@@ -1,4 +1,4 @@
-from uuid import UUID
+from uuid import UUID, uuid5, NAMESPACE_URL
 from datetime import datetime, timezone
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -26,25 +26,49 @@ async def get_optional_current_user(
         if not email:
             return None
         if db is None:
-            if not settings.DEMO_MODE or email != settings.DEMO_LOGIN_EMAIL:
+            if not settings.DEMO_MODE:
                 return None
-            role_val = payload.get("role", "ANALYST")
-            try:
-                user_role = UserRole(role_val)
-            except ValueError:
-                user_role = UserRole.ANALYST
+            from app.api.auth import DEMO_USERS
+            demo_user = DEMO_USERS.get(email)
+            if demo_user:
+                return demo_user
+            if email == settings.DEMO_LOGIN_EMAIL:
+                role_val = payload.get("role", "ANALYST")
+                try:
+                    user_role = UserRole(role_val)
+                except ValueError:
+                    user_role = UserRole.ANALYST
+                return User(
+                    id=UUID("00000000-0000-0000-0000-000000000001"),
+                    email=email,
+                    role=user_role,
+                    is_active=True,
+                    created_at=datetime.now(timezone.utc),
+                    updated_at=datetime.now(timezone.utc),
+                )
+            return None
+        result = await db.execute(select(User).where(User.email == email))
+        return result.scalar_one_or_none()
+    except Exception:
+        # Firebase ID tokens are also accepted for Firebase-authenticated users.
+        # Keep API authorization independent of client-provided Firestore roles.
+        try:
+            from app.firebase_service import verify_firebase_id_token
+            claims = verify_firebase_id_token(token)
+            email = claims.get("email")
+            if not email:
+                return None
             return User(
-                id=UUID("00000000-0000-0000-0000-000000000001"),
+                id=uuid5(NAMESPACE_URL, f"trace-firebase:{claims['uid']}"),
                 email=email,
-                role=user_role,
+                full_name=claims.get("name") or email.split("@")[0],
+                role=UserRole.ANALYST,
                 is_active=True,
                 created_at=datetime.now(timezone.utc),
                 updated_at=datetime.now(timezone.utc),
             )
-        result = await db.execute(select(User).where(User.email == email))
-        return result.scalar_one_or_none()
-    except Exception:
-        return None
+        except Exception:
+            return None
 
 async def get_current_user(user: Optional[User] = Depends(get_optional_current_user)) -> User:
     credentials_exception = HTTPException(
