@@ -10,6 +10,10 @@ const inter = Inter({ subsets: ['latin'] });
 export const metadata: Metadata = {
   title: 'TRACE | Traceable Reasoning & Compliance Engine',
   description: 'Enterprise legal and compliance intelligence platform.',
+  icons: {
+    icon: '/trace-logo.png',
+    apple: '/trace-logo.png',
+  },
 };
 
 export default function RootLayout({

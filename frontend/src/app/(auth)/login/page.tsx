@@ -218,8 +218,8 @@ function LoginForm() {
       <div className="relative w-full max-w-md">
         {/* Logo + Branding */}
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary shadow-md">
-            <Shield className="h-7 w-7 text-primary-foreground" />
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl shadow-md overflow-hidden bg-background border border-border/50">
+            <img src="/trace-logo.png" alt="TRACE Logo" className="h-full w-full object-contain" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground font-serif">TRACE</h1>
           <p className="mt-1 text-sm text-muted-foreground">

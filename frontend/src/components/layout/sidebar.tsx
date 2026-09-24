@@ -45,9 +45,11 @@ export function Sidebar() {
     <div className="flex h-full w-64 flex-col border-r bg-card px-4 py-6">
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-2 mb-8">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary shadow">
-          <Shield className="h-4 w-4 text-primary-foreground" />
-        </div>
+        <img
+          src="/trace-logo.png"
+          alt="TRACE Logo"
+          className="h-8 w-8 rounded-lg object-contain shadow-sm border border-border/40"
+        />
         <span className="text-xl font-bold tracking-tight">TRACE</span>
       </div>
 
