@@ -1,31 +1,45 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
+import logging
+import os
 from app.database import engine
 from app.api.router import api_router
 from app.config import settings
 from app.models.base import Base
 from app.neo4j_service import close_driver
+from app.firebase_service import is_firebase_auth_available, verify_firebase_id_token
 import app.models  # noqa: F401 - register all SQLAlchemy models before create_all
+
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
     try:
+        if engine is None:
+            raise RuntimeError("DATABASE_URL is not configured")
         async with engine.begin() as conn:
-            if settings.AUTO_CREATE_SCHEMA:
+            allow_schema_creation = (
+                settings.AUTO_CREATE_SCHEMA
+                and settings.ENVIRONMENT.lower() != "production"
+                and not os.getenv("VERCEL")
+            )
+            if allow_schema_creation:
                 await conn.run_sync(Base.metadata.create_all)
         import app.database as db_mod
         db_mod.is_database_available = True
-        print("[TRACE Backend] Successfully connected to PostgreSQL database.")
+        logger.info("Connected to PostgreSQL")
     except Exception as e:
         import app.database as db_mod
         db_mod.is_database_available = False
-        print(f"[TRACE Backend] Note: PostgreSQL not available ({e.__class__.__name__}). Running in standalone demo/in-memory mode.")
+        logger.warning("PostgreSQL unavailable; database-backed features are disabled: %s", e)
     yield
     # Shutdown
     try:
-        await engine.dispose()
+        if engine is not None:
+            await engine.dispose()
     except Exception:
         pass
     try:
@@ -43,21 +57,42 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    # Configure the deployed Vercel origin through FRONTEND_ORIGINS while
-    # retaining localhost for the local development runner.
     allow_origins=[
         origin.strip()
         for origin in settings.FRONTEND_ORIGINS.split(",")
         if origin.strip()
     ],
-    # Regex that covers all Vercel preview and production deployments
-    # (e.g. https://trace-abc123.vercel.app) without listing each URL.
-    # Override via the FRONTEND_ORIGIN_REGEX environment variable.
     allow_origin_regex=settings.FRONTEND_ORIGIN_REGEX or None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def verify_production_api_auth(request: Request, call_next):
+    path = request.url.path
+    public_paths = {"/api/v1/firebase/status", "/api/v1/firebase/auth/sync"}
+    if (
+        settings.demo_mode_enabled
+        or not path.startswith("/api/v1/")
+        or path in public_paths
+        or request.method == "OPTIONS"
+    ):
+        return await call_next(request)
+
+    authorization = request.headers.get("authorization", "")
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        return JSONResponse(status_code=401, content={"detail": "A Firebase ID token is required."})
+    if not is_firebase_auth_available():
+        return JSONResponse(status_code=503, content={"detail": "Firebase Authentication is not configured."})
+    try:
+        verify_firebase_id_token(token)
+    except Exception:
+        logger.warning("Rejected invalid Firebase ID token for %s", path)
+        return JSONResponse(status_code=401, content={"detail": "Firebase ID token is invalid or expired."})
+    return await call_next(request)
 
 app.include_router(api_router, prefix="/api/v1")
 

@@ -1,60 +1,36 @@
 # Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-*.egg-info/
-dist/
-build/
-.eggs/
-*.egg
+backend/.venv/
 .venv/
 venv/
-env/
+__pycache__/
+*.py[cod]
 
-# Backend
-backend/.env
-backend/*firebase*.json
-backend/serviceAccount*.json
-backend/data/sample_documents/*
-!backend/data/sample_documents/.gitkeep
-backend/data/legal_sources/*
-!backend/data/legal_sources/.gitkeep
-backend/uploads/*
-!backend/uploads/.gitkeep
+# Node
+node_modules/
 
-# Frontend
-frontend/node_modules/
-frontend/.next/
-frontend/out/
-frontend/.env.local
+# Environment variables / secrets
+.env
+.env.local
+.env.*.local
 
-# IDEs
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
+# Next.js
+.next/
+out/
 
-# OS
-Thumbs.db
-.DS_Store
-desktop.ini
+# Build output
+dist/
+build/
+
+# Vercel
+.vercel/
 
 # Logs
 *.log
 
-# Neo4j
-neo4j-data/
+# IDE
+.vscode/
+.idea/
 
-# Redis
-dump.rdb
-
-# Tesseract
-*.traineddata
-
-# Local runner
-powershell.bat
-
-# Project-local PostgreSQL binaries, database files, and runtime logs
-.local/
+# OS
+.DS_Store
+Thumbs.db

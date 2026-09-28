@@ -1,6 +1,6 @@
-import { TraceWorkspaceFrame } from "@/components/trace-workspace-frame"
+import { redirect } from "next/navigation"
 
 export default function HomePage() {
-  return <TraceWorkspaceFrame authenticated={false} />
+  redirect("/login")
 }
 

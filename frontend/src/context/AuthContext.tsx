@@ -20,7 +20,7 @@ const AuthContext = createContext<AuthContextValue>({
   user: null,
   userProfile: null,
   loading: true,
-  logout: async () => {},
+  logout: async () => { },
 })
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -28,69 +28,73 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // Check for a locally-stored user (backend login or demo mode)
-    const loadLocalUser = () => {
-      try {
-        const raw = localStorage.getItem('trace_current_user')
-        if (raw) {
-          const parsed = JSON.parse(raw) as UserProfile
-          setUser(parsed)
-          return true
-        }
-      } catch (_) {}
-      return false
+    let active = true
+    let unsubscribe: (() => void) | undefined
+
+    const loadBackendDemoUser = async () => {
+      if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'true') {
+        if (active) setUser(null)
+        return
+      }
+      const token = localStorage.getItem('trace_token')
+      if (!token) {
+        if (active) setUser(null)
+        return
+      }
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || '/api/v1'}/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!response.ok) {
+        localStorage.removeItem('trace_token')
+        localStorage.removeItem('trace_current_user')
+        if (active) setUser(null)
+        return
+      }
+      const verifiedUser = await response.json() as UserProfile
+      if (active) setUser(verifiedUser)
+      localStorage.setItem('trace_current_user', JSON.stringify(verifiedUser))
     }
 
-    // Try Firebase auth first (only if proper credentials exist)
-    const firebaseApiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || ''
-    const isFirebaseConfigured =
-      firebaseApiKey &&
-      firebaseApiKey !== 'your-web-api-key-from-firebase-console' &&
-      !firebaseApiKey.includes('Dummy')
-
-    if (isFirebaseConfigured) {
-      // Dynamically import Firebase to avoid crashing when not configured
-      import('@/lib/firebase')
-        .then(({ subscribeToAuth, getUserProfile }) => {
-          const unsubscribe = subscribeToAuth(async (firebaseUser) => {
-            if (firebaseUser) {
-              try {
-                const profile = await getUserProfile(firebaseUser.uid)
-                const mapped: UserProfile = profile
-                  ? profile
-                  : {
-                      uid: firebaseUser.uid,
-                      email: firebaseUser.email ?? '',
-                      full_name:
-                        firebaseUser.displayName ??
-                        firebaseUser.email?.split('@')[0] ??
-                        'User',
-                      role: 'ANALYST',
-                    }
-                setUser(mapped)
-                localStorage.setItem('trace_current_user', JSON.stringify(mapped))
-              } catch (_) {
-                // Fallback to local user
-                loadLocalUser()
-              }
-            } else {
-              // Firebase says no user — check local storage before clearing
-              const hasLocal = loadLocalUser()
-              if (!hasLocal) setUser(null)
+    const initializeAuth = async () => {
+      try {
+        const firebase = await import('@/lib/firebase')
+        if (!firebase.isFirebaseConfigured) {
+          await loadBackendDemoUser()
+          if (active) setLoading(false)
+          return
+        }
+        unsubscribe = firebase.subscribeToAuth((firebaseUser) => {
+          if (!active) return
+          if (!firebaseUser) {
+            setUser(null)
+            localStorage.removeItem('trace_current_user')
+          } else {
+            const mapped: UserProfile = {
+              uid: firebaseUser.uid,
+              email: firebaseUser.email ?? '',
+              full_name: firebaseUser.displayName ?? firebaseUser.email?.split('@')[0] ?? 'User',
+              role: 'ANALYST',
             }
-            setLoading(false)
-          })
-          return () => unsubscribe()
-        })
-        .catch(() => {
-          // Firebase import failed — fall back to local
-          loadLocalUser()
+            setUser(mapped)
+            localStorage.setItem('trace_current_user', JSON.stringify(mapped))
+          }
           setLoading(false)
         })
-    } else {
-      // Firebase not configured — use local/backend auth only
-      loadLocalUser()
-      setLoading(false)
+      } catch {
+        await loadBackendDemoUser()
+        if (active) setLoading(false)
+      }
+    }
+
+    void initializeAuth().catch(() => {
+      if (active) {
+        setUser(null)
+        setLoading(false)
+      }
+    })
+    return () => {
+      active = false
+      unsubscribe?.()
     }
   }, [])
 
@@ -102,16 +106,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // Also sign out of Firebase if available
     try {
-      const firebaseApiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || ''
-      const isFirebaseConfigured =
-        firebaseApiKey &&
-        firebaseApiKey !== 'your-web-api-key-from-firebase-console' &&
-        !firebaseApiKey.includes('Dummy')
-      if (isFirebaseConfigured) {
-        const { logoutFirebase } = await import('@/lib/firebase')
-        await logoutFirebase()
-      }
-    } catch (_) {}
+      const { isFirebaseConfigured, logoutFirebase } = await import('@/lib/firebase')
+      if (isFirebaseConfigured) await logoutFirebase()
+    } catch (_) { }
   }
 
   return (

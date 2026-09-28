@@ -37,7 +37,6 @@ export function Sidebar() {
 
   const handleLogout = async () => {
     await logout()
-    document.cookie = 'trace_firebase_session=; path=/; max-age=0; SameSite=Lax'
     router.replace('/login')
   }
 

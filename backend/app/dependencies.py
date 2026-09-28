@@ -20,55 +20,36 @@ async def get_optional_current_user(
     """Resolve a user when a token is provided, while supporting demo mode without login."""
     if not token:
         return None
-    try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
-        email = payload.get("sub")
-        if not email:
-            return None
-        if db is None:
-            if not settings.DEMO_MODE:
-                return None
-            from app.api.auth import DEMO_USERS
-            demo_user = DEMO_USERS.get(email)
-            if demo_user:
-                return demo_user
-            if email == settings.DEMO_LOGIN_EMAIL:
-                role_val = payload.get("role", "ANALYST")
-                try:
-                    user_role = UserRole(role_val)
-                except ValueError:
-                    user_role = UserRole.ANALYST
-                return User(
-                    id=UUID("00000000-0000-0000-0000-000000000001"),
-                    email=email,
-                    role=user_role,
-                    is_active=True,
-                    created_at=datetime.now(timezone.utc),
-                    updated_at=datetime.now(timezone.utc),
-                )
-            return None
-        result = await db.execute(select(User).where(User.email == email))
-        return result.scalar_one_or_none()
-    except Exception:
-        # Firebase ID tokens are also accepted for Firebase-authenticated users.
-        # Keep API authorization independent of client-provided Firestore roles.
+    if settings.demo_mode_enabled:
         try:
-            from app.firebase_service import verify_firebase_id_token
-            claims = verify_firebase_id_token(token)
-            email = claims.get("email")
-            if not email:
-                return None
-            return User(
-                id=uuid5(NAMESPACE_URL, f"trace-firebase:{claims['uid']}"),
-                email=email,
-                full_name=claims.get("name") or email.split("@")[0],
-                role=UserRole.ANALYST,
-                is_active=True,
-                created_at=datetime.now(timezone.utc),
-                updated_at=datetime.now(timezone.utc),
-            )
-        except Exception:
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+            email = payload.get("sub")
+            if email and db is None:
+                from app.api.auth import DEMO_USERS
+                return DEMO_USERS.get(email)
+            if email and db is not None:
+                result = await db.execute(select(User).where(User.email == email))
+                return result.scalar_one_or_none()
+        except JWTError:
+            pass
+
+    try:
+        from app.firebase_service import verify_firebase_id_token
+        claims = verify_firebase_id_token(token)
+        email = claims.get("email")
+        if not email or not claims.get("uid"):
             return None
+        return User(
+            id=uuid5(NAMESPACE_URL, f"trace-firebase:{claims['uid']}"),
+            email=email,
+            full_name=claims.get("name") or email.split("@")[0],
+            role=UserRole.ANALYST,
+            is_active=True,
+            created_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(timezone.utc),
+        )
+    except Exception:
+        return None
 
 async def get_current_user(user: Optional[User] = Depends(get_optional_current_user)) -> User:
     credentials_exception = HTTPException(

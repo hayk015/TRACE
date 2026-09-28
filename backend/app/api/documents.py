@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 import re
 from pathlib import Path
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,8 +30,17 @@ from app.schemas.obligation import ObligationResponse
 from app.dependencies import get_optional_current_user
 from app.models.user import User
 from app.neo4j_service import sync_uploaded_document
+from app.dependencies import oauth2_scheme
+from app.firebase_service import download_document_from_storage, verify_firebase_id_token
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+
+class StorageDocumentUpload(BaseModel):
+    storage_path: str
+    filename: str
+    content_type: str | None = None
 
 
 def _safe_filename(filename: str | None) -> str:
@@ -99,18 +110,23 @@ async def get_document_endpoint(id: str, db: Optional[AsyncSession] = Depends(ge
     return document
 
 
-async def _process_database_document(document_id: str, runtime_document_id: str | None = None) -> None:
+async def _process_database_document(
+    document_id: str,
+    content: bytes,
+    filename: str,
+    runtime_document_id: str | None = None,
+) -> None:
     """Extract text, chunks, obligations, and one reviewable finding."""
     try:
         async with async_session_maker() as session:
             document = await session.get(Document, UUID(document_id))
             if not document:
-                return
+                raise RuntimeError("Document record disappeared before processing began")
             document.processing_status = DocumentProcessingStatus.PROCESSING
             document.metadata_json = {**(document.metadata_json or {}), "processing_stage": "extracting"}
             await session.commit()
 
-            text = extract_text(document.file_path)
+            text = extract_text(content, filename)
             chunks = chunk_text(text)
             candidates = extract_obligation_candidates(text)
             for item in chunks:
@@ -132,6 +148,7 @@ async def _process_database_document(document_id: str, runtime_document_id: str 
                 obligations.append(obligation)
             await session.flush()
 
+            finding: Finding | None = None
             if text or candidates:
                 relevant = any(word in f"{document.filename} {text}".lower() for word in ("incident", "breach", "security", "notify", "personal data", "retention", "hours"))
                 priority = FindingPriority.HIGH if relevant else FindingPriority.MEDIUM
@@ -199,15 +216,41 @@ async def _process_database_document(document_id: str, runtime_document_id: str 
                 "chunks_created": len(chunks), "obligations_extracted": len(candidates),
             }
             await session.commit()
+            graph_document = {
+                "id": str(document.id),
+                "title": document.title,
+                "filename": document.filename,
+                "file_hash": document.file_hash,
+                "processing_status": "READY",
+                "source_connector": document.source_connector or "FIREBASE_STORAGE",
+            }
+            graph_proof = {
+                "summary": {
+                    "reference": str(finding.id),
+                    "title": finding.title,
+                    "priority": finding.priority.value,
+                    "risk_score": finding.risk_score,
+                } if finding else {},
+                "obligations": [
+                    {
+                        "id": str(item.id),
+                        "action": item.action,
+                        "deadline_text": item.deadline_text,
+                        "source_text": item.source_text,
+                    }
+                    for item in obligations
+                ],
+            }
             if runtime_document_id:
                 finish_uploaded_document(runtime_document_id, text, len(chunks), len(candidates), chunks, candidates)
                 runtime_document = get_document(runtime_document_id)
                 if runtime_document:
-                    await sync_uploaded_document(runtime_document, get_proof(runtime_document_id))
+                    graph_document = runtime_document
+                    graph_proof = get_proof(runtime_document_id)
+            await sync_uploaded_document(graph_document, graph_proof)
     except Exception as exc:
+        logger.exception("Document processing failed for %s", document_id)
         if runtime_document_id:
-            # Keep the visual demo flow usable even when an optional database
-            # table (for example pgvector) is unavailable in the environment.
             fail_uploaded_document(runtime_document_id, str(exc))
         try:
             async with async_session_maker() as session:
@@ -217,13 +260,15 @@ async def _process_database_document(document_id: str, runtime_document_id: str 
                     document.metadata_json = {**(document.metadata_json or {}), "processing_stage": "failed", "error": str(exc)}
                     await session.commit()
         except Exception:
-            pass
+            logger.exception("Failed to persist FAILED processing status for %s", document_id)
 
 
 @router.post("/upload", response_model=DocumentResponse)
 async def upload_document(
     file: UploadFile = File(...), db: Optional[AsyncSession] = Depends(get_db), current_user: Optional[User] = Depends(get_optional_current_user),
 ):
+    if not settings.demo_mode_enabled:
+        raise HTTPException(status_code=400, detail="Production uploads must use authenticated Firebase Storage.")
     filename = _safe_filename(file.filename)
     suffix = Path(filename).suffix.lower()
     if suffix not in {".pdf", ".docx", ".txt", ".md", ".html"}:
@@ -239,38 +284,92 @@ async def upload_document(
 
     if db is None:
         runtime_document = add_uploaded_document(filename, str(stored_path), file.content_type, file_hash=digest)
-        asyncio.create_task(_process_runtime_document(runtime_document["id"], str(stored_path)))
-        return runtime_document
+        await _process_runtime_document(runtime_document["id"], content, filename)
+        return get_document(runtime_document["id"]) or runtime_document
 
-    if db is not None:
-        try:
-            document = Document(
-                title=Path(filename).stem.replace("_", " "), filename=filename, file_path=str(stored_path), file_hash=digest,
-                document_type=_document_type(filename), status=DocumentStatus.ACTIVE,
-                processing_status=DocumentProcessingStatus.PROCESSING, source_connector="MANUAL_UPLOAD",
-                company_id=current_user.company_id if current_user else None,
-                metadata_json={"source_type": "MANUAL_UPLOAD", "processing_stage": "queued", "content_type": file.content_type},
-            )
-            db.add(document)
-            await db.commit()
-            await db.refresh(document)
-            runtime_document = add_uploaded_document(filename, str(stored_path), file.content_type, str(document.id), digest)
-            asyncio.create_task(_process_database_document(str(document.id), str(document.id)))
-            return document
-        except Exception:
-            try:
-                await db.rollback()
-            except Exception:
-                pass
-    runtime_document = add_uploaded_document(filename, str(stored_path), file.content_type, file_hash=digest)
-    asyncio.create_task(_process_runtime_document(runtime_document["id"], str(stored_path)))
-    return runtime_document
-
-
-async def _process_runtime_document(document_id: str, file_path: str) -> None:
-    await asyncio.sleep(1.2)
     try:
-        text = extract_text(file_path)
+        document = Document(
+            title=Path(filename).stem.replace("_", " "), filename=filename, file_path=str(stored_path), file_hash=digest,
+            document_type=_document_type(filename), status=DocumentStatus.ACTIVE,
+            processing_status=DocumentProcessingStatus.PROCESSING, source_connector="MANUAL_UPLOAD",
+            company_id=current_user.company_id if current_user else None,
+            metadata_json={"source_type": "MANUAL_UPLOAD", "processing_stage": "processing", "content_type": file.content_type},
+        )
+        db.add(document)
+        await db.commit()
+        await db.refresh(document)
+        runtime_document = add_uploaded_document(filename, str(stored_path), file.content_type, str(document.id), digest)
+        await _process_database_document(str(document.id), content, filename, str(document.id))
+        await db.refresh(document)
+        return document
+    except Exception as exc:
+        logger.exception("Demo upload persistence failed")
+        await db.rollback()
+        if not settings.demo_mode_enabled:
+            raise HTTPException(status_code=503, detail="Could not persist uploaded document metadata.") from exc
+        runtime_document = add_uploaded_document(filename, str(stored_path), file.content_type, file_hash=digest)
+        await _process_runtime_document(runtime_document["id"], content, filename)
+        return get_document(runtime_document["id"]) or runtime_document
+
+
+@router.post("/upload/storage", response_model=DocumentResponse)
+async def upload_document_from_storage(
+    payload: StorageDocumentUpload,
+    token: str | None = Depends(oauth2_scheme),
+    db: Optional[AsyncSession] = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    if not token:
+        raise HTTPException(status_code=401, detail="A Firebase ID token is required.")
+    if db is None or async_session_maker is None:
+        raise HTTPException(status_code=503, detail="PostgreSQL is required to register production documents.")
+    try:
+        claims = verify_firebase_id_token(token)
+    except Exception as exc:
+        logger.info("Rejected invalid Firebase upload token: %s", exc)
+        raise HTTPException(status_code=401, detail="Firebase ID token could not be verified.") from exc
+
+    filename = _safe_filename(payload.filename)
+    if Path(filename).suffix.lower() not in {".pdf", ".docx", ".txt", ".md", ".html"}:
+        raise HTTPException(status_code=400, detail="Upload a PDF, DOCX, TXT, Markdown, or HTML document.")
+    try:
+        content = await asyncio.to_thread(download_document_from_storage, payload.storage_path, claims["uid"])
+    except Exception as exc:
+        logger.warning("Could not retrieve Firebase document for uid %s: %s", claims.get("uid"), exc)
+        raise HTTPException(status_code=400, detail=f"Could not retrieve uploaded document: {exc}") from exc
+    if len(content) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Documents must be smaller than 25 MB.")
+
+    digest = hashlib.sha256(content).hexdigest()
+    bucket_name = settings.FIREBASE_STORAGE_BUCKET
+    document = Document(
+        title=Path(filename).stem.replace("_", " "), filename=filename,
+        file_path=f"gs://{bucket_name}/{payload.storage_path}", file_hash=digest,
+        document_type=_document_type(filename), status=DocumentStatus.ACTIVE,
+        processing_status=DocumentProcessingStatus.PROCESSING, source_connector="FIREBASE_STORAGE",
+        company_id=current_user.company_id if current_user else None,
+        metadata_json={
+            "source_type": "FIREBASE_STORAGE", "storage_path": payload.storage_path,
+            "processing_stage": "processing", "content_type": payload.content_type,
+        },
+    )
+    try:
+        db.add(document)
+        await db.commit()
+        await db.refresh(document)
+    except Exception as exc:
+        await db.rollback()
+        logger.exception("Could not persist Firebase document metadata")
+        raise HTTPException(status_code=503, detail="Could not persist document metadata in PostgreSQL.") from exc
+
+    await _process_database_document(str(document.id), content, filename)
+    await db.refresh(document)
+    return document
+
+
+async def _process_runtime_document(document_id: str, content: bytes, filename: str) -> None:
+    try:
+        text = extract_text(content, filename)
         chunks = chunk_text(text)
         obligations = extract_obligation_candidates(text)
         finish_uploaded_document(document_id, text, len(chunks), len(obligations), chunks, obligations)
@@ -278,6 +377,7 @@ async def _process_runtime_document(document_id: str, file_path: str) -> None:
         if document:
             await sync_uploaded_document(document, get_proof(document_id))
     except Exception as exc:
+        logger.exception("Demo document processing failed for %s", document_id)
         fail_uploaded_document(document_id, str(exc))
 
 

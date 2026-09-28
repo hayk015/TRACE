@@ -26,8 +26,8 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
 
   // Login fields
-  const [email, setEmail] = useState('demo@trace.ai')
-  const [password, setPassword] = useState('password123')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
 
   // Register fields
   const [fullName, setFullName] = useState('')
@@ -36,7 +36,7 @@ function LoginForm() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [role, setRole] = useState('ANALYST')
 
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/v1'
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || '/api/v1'
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -45,15 +45,14 @@ function LoginForm() {
     setLoading(true)
 
     try {
-      const { isFirebaseConfigured, loginWithFirebase, getUserProfile } = await import('@/lib/firebase')
+      const { isFirebaseConfigured, loginWithFirebase } = await import('@/lib/firebase')
       if (isFirebaseConfigured) {
         const { user: firebaseUser, idToken } = await loginWithFirebase(email, password)
-        const profile = await getUserProfile(firebaseUser.uid)
         const mappedUser = {
           uid: firebaseUser.uid,
           email: firebaseUser.email || email,
-          full_name: profile?.full_name || firebaseUser.displayName || email.split('@')[0],
-          role: profile?.role || 'ANALYST',
+          full_name: firebaseUser.displayName || email.split('@')[0],
+          role: 'ANALYST',
         }
         localStorage.removeItem('trace_token')
         localStorage.setItem('trace_current_user', JSON.stringify(mappedUser))
@@ -63,9 +62,12 @@ function LoginForm() {
           body: JSON.stringify({ id_token: idToken, full_name: mappedUser.full_name, role: mappedUser.role }),
         })
         if (!syncRes.ok) throw new Error('Firebase sign-in succeeded, but the TRACE backend could not verify this account. Configure Firebase Admin credentials on the backend.')
-        document.cookie = 'trace_firebase_session=1; path=/; max-age=86400; SameSite=Lax'
         router.replace(redirectTo)
         return
+      }
+
+      if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'true') {
+        throw new Error('Firebase Authentication is not configured for this deployment.')
       }
 
       const body = new URLSearchParams({ username: email, password })
@@ -88,25 +90,8 @@ function LoginForm() {
               const meData = await meRes.json()
               localStorage.setItem('trace_current_user', JSON.stringify(meData))
             }
-          } catch (_) {}
+          } catch (_) { }
         }
-        document.cookie = 'trace_firebase_session=1; path=/; max-age=86400; SameSite=Lax'
-        router.replace(redirectTo)
-        return
-      }
-
-      // Check offline local users store
-      const localUsers = JSON.parse(localStorage.getItem('trace_registered_users') || '{}')
-      if (localUsers[email] && localUsers[email].password === password) {
-        localStorage.setItem('trace_current_user', JSON.stringify(localUsers[email]))
-        document.cookie = 'trace_firebase_session=1; path=/; max-age=86400; SameSite=Lax'
-        router.replace(redirectTo)
-        return
-      }
-      if (email === 'demo@trace.ai' && password === 'password123') {
-        const demoUser = { email: 'demo@trace.ai', full_name: 'John Doe', role: 'ANALYST' }
-        localStorage.setItem('trace_current_user', JSON.stringify(demoUser))
-        document.cookie = 'trace_firebase_session=1; path=/; max-age=86400; SameSite=Lax'
         router.replace(redirectTo)
         return
       }
@@ -114,21 +99,6 @@ function LoginForm() {
       const errData = await res.json().catch(() => null)
       setError(errData?.detail || 'Incorrect email or password. Please try again.')
     } catch (err: any) {
-      // Local fallback
-      const localUsers = JSON.parse(localStorage.getItem('trace_registered_users') || '{}')
-      if (localUsers[email] && localUsers[email].password === password) {
-        localStorage.setItem('trace_current_user', JSON.stringify(localUsers[email]))
-        document.cookie = 'trace_firebase_session=1; path=/; max-age=86400; SameSite=Lax'
-        router.replace(redirectTo)
-        return
-      }
-      if (email === 'demo@trace.ai' && password === 'password123') {
-        const demoUser = { email: 'demo@trace.ai', full_name: 'John Doe', role: 'ANALYST' }
-        localStorage.setItem('trace_current_user', JSON.stringify(demoUser))
-        document.cookie = 'trace_firebase_session=1; path=/; max-age=86400; SameSite=Lax'
-        router.replace(redirectTo)
-        return
-      }
       setError(err?.message?.includes('TRACE backend') ? err.message : 'Unable to authenticate. Please verify your credentials and Firebase configuration.')
     } finally {
       setLoading(false)
@@ -168,10 +138,13 @@ function LoginForm() {
         localStorage.setItem('trace_current_user', JSON.stringify({
           uid: firebaseUser.uid, email: firebaseUser.email || regEmail, full_name: fullName, role,
         }))
-        document.cookie = 'trace_firebase_session=1; path=/; max-age=86400; SameSite=Lax'
         setSuccess('Account created successfully! Redirecting...')
         setTimeout(() => router.replace('/dashboard'), 500)
         return
+      }
+
+      if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'true') {
+        throw new Error('Firebase Authentication is not configured for this deployment.')
       }
 
       const res = await fetch(`${apiBase}/auth/register`, {
@@ -198,7 +171,6 @@ function LoginForm() {
           const meRes = await fetch(`${apiBase}/auth/me`, { headers: { Authorization: `Bearer ${data.access_token}` } })
           if (meRes.ok) localStorage.setItem('trace_current_user', JSON.stringify(await meRes.json()))
         }
-        document.cookie = 'trace_firebase_session=1; path=/; max-age=86400; SameSite=Lax'
         setSuccess('Account created successfully! Redirecting...')
         setTimeout(() => router.replace('/dashboard'), 500)
         return
@@ -233,21 +205,19 @@ function LoginForm() {
           <div className="flex border-b border-border mb-6">
             <button
               onClick={() => { setTab('login'); setError(''); setSuccess('') }}
-              className={`flex-1 pb-3 text-sm font-semibold transition-colors ${
-                tab === 'login'
-                  ? 'border-b-2 border-primary text-primary'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+              className={`flex-1 pb-3 text-sm font-semibold transition-colors ${tab === 'login'
+                ? 'border-b-2 border-primary text-primary'
+                : 'text-muted-foreground hover:text-foreground'
+                }`}
             >
               Sign In
             </button>
             <button
               onClick={() => { setTab('register'); setError(''); setSuccess('') }}
-              className={`flex-1 pb-3 text-sm font-semibold transition-colors ${
-                tab === 'register'
-                  ? 'border-b-2 border-primary text-primary'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+              className={`flex-1 pb-3 text-sm font-semibold transition-colors ${tab === 'register'
+                ? 'border-b-2 border-primary text-primary'
+                : 'text-muted-foreground hover:text-foreground'
+                }`}
             >
               Create Account
             </button>
@@ -289,7 +259,6 @@ function LoginForm() {
                   <label className="text-xs font-semibold text-foreground">
                     Password
                   </label>
-                  <span className="text-xs text-muted-foreground">Default: password123</span>
                 </div>
                 <div className="relative">
                   <Input

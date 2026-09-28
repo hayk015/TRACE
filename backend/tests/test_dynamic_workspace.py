@@ -30,6 +30,20 @@ async def standalone_client(monkeypatch, tmp_path) -> AsyncGenerator[AsyncClient
 
     monkeypatch.setattr(database, "is_database_available", False)
     monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "DEMO_MODE", True)
+    monkeypatch.setattr(settings, "SECRET_KEY", "test-only-secret")
+    from app.api import auth as auth_api
+    test_demo_user = auth_api.User(
+        id=auth_api.UUID("00000000-0000-0000-0000-000000000001"),
+        email="demo@trace.ai",
+        hashed_password=auth_api.get_password_hash("password123"),
+        full_name="John Doe",
+        role=auth_api.UserRole.ANALYST,
+        is_active=True,
+        created_at=auth_api.datetime.now(auth_api.timezone.utc),
+        updated_at=auth_api.datetime.now(auth_api.timezone.utc),
+    )
+    monkeypatch.setattr(auth_api, "DEMO_USERS", {test_demo_user.email: test_demo_user})
     reset_runtime()
 
     async def no_database() -> AsyncGenerator[None, None]:
@@ -126,7 +140,7 @@ async def test_offline_upload_does_not_require_database(standalone_client):
 
 @pytest.mark.asyncio
 async def test_processing_failure_is_visible_in_document_status(standalone_client, monkeypatch):
-    def broken_extractor(file_path: str) -> str:
+    def broken_extractor(file_path: str, filename: str | None = None) -> str:
         raise RuntimeError("parser unavailable")
 
     monkeypatch.setattr(documents_api, "extract_text", broken_extractor)

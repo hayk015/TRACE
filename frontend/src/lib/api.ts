@@ -22,25 +22,25 @@ class ApiClient {
   private baseUrl: string;
 
   constructor() {
-    // Keep this aligned with the backend launcher, which binds uvicorn to the
-    // IPv4 loopback address. Some environments resolve `localhost` to ::1
-    // first, making the browser report "Failed to fetch" even though the API
-    // is healthy on 127.0.0.1.
-    this.baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/v1';
+    this.baseUrl = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
   }
 
   private async getHeaders(includeJson = true): Promise<HeadersInit> {
     const headers: HeadersInit = includeJson ? { 'Content-Type': 'application/json' } : {};
     if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('trace_token');
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-      else {
-        try {
-          const { auth, isFirebaseConfigured } = await import('@/lib/firebase')
-          if (isFirebaseConfigured && auth.currentUser) {
-            headers['Authorization'] = `Bearer ${await auth.currentUser.getIdToken()}`
-          }
-        } catch { /* Firebase is optional for local/demo auth. */ }
+      try {
+        const { auth, isFirebaseConfigured } = await import('@/lib/firebase')
+        if (isFirebaseConfigured && auth.currentUser) {
+          headers['Authorization'] = `Bearer ${await auth.currentUser.getIdToken()}`
+        } else if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+          const token = localStorage.getItem('trace_token')
+          if (token) headers['Authorization'] = `Bearer ${token}`
+        }
+      } catch {
+        if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+          const token = localStorage.getItem('trace_token')
+          if (token) headers['Authorization'] = `Bearer ${token}`
+        }
       }
     }
     return headers;
@@ -78,9 +78,28 @@ class ApiClient {
   async getDocument(id: string): Promise<Document> { return this.request(`/documents/${id}`); }
 
   async uploadDocument(file: File): Promise<Document> {
-    const form = new FormData();
-    form.append('file', file);
-    return this.request('/documents/upload', { method: 'POST', body: form });
+    if (file.size > 25 * 1024 * 1024) {
+      throw new Error('Documents must be smaller than 25 MB.');
+    }
+    const { auth, isFirebaseConfigured, uploadDocumentToStorage } = await import('@/lib/firebase');
+    const user = auth.currentUser;
+    if (!isFirebaseConfigured || !user) {
+      throw new Error('Sign in with Firebase before uploading a document.');
+    }
+    const filename = file.name.replace(/[^A-Za-z0-9._ -]/g, '_').slice(0, 180) || 'uploaded-document';
+    const storagePath = `documents/${user.uid}/${crypto.randomUUID()}/${filename}`;
+    const contentType = file.type || ({
+      '.pdf': 'application/pdf',
+      '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      '.txt': 'text/plain',
+      '.md': 'text/markdown',
+      '.html': 'text/html',
+    } as Record<string, string>)[filename.slice(filename.lastIndexOf('.')).toLowerCase()] || 'application/octet-stream';
+    await uploadDocumentToStorage(file, storagePath, contentType);
+    return this.request('/documents/upload/storage', {
+      method: 'POST',
+      body: JSON.stringify({ storage_path: storagePath, filename, content_type: contentType }),
+    });
   }
 
   async getFindings(skip = 0, limit = 50): Promise<PaginatedResponse<Finding>> {

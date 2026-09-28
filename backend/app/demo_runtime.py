@@ -13,6 +13,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from app.config import settings
 from data.seed.it_demo_scenario import get_it_demo_documents, get_it_demo_proof_bundle
 
 NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "https://trace.local/demo-workspace")
@@ -169,11 +170,13 @@ GRAPH_NODES, GRAPH_EDGES = _graph_seed()
 
 
 def list_documents() -> list[dict[str, Any]]:
-    return copy.deepcopy(DEMO_DOCUMENTS + list(UPLOADED_DOCUMENTS.values()))
+    baseline = DEMO_DOCUMENTS if settings.demo_mode_enabled else []
+    return copy.deepcopy(baseline + list(UPLOADED_DOCUMENTS.values()))
 
 
 def list_findings() -> list[dict[str, Any]]:
-    items = copy.deepcopy(DEMO_FINDINGS + [item["summary"] for item in UPLOADED_PROOFS.values()])
+    baseline = DEMO_FINDINGS if settings.demo_mode_enabled else []
+    items = copy.deepcopy(baseline + [item["summary"] for item in UPLOADED_PROOFS.values()])
     for item in items:
         item["status"] = STATUS_OVERRIDES.get(item.get("reference", ""), item["status"])
     return items
@@ -184,7 +187,7 @@ def get_document(document_id: str) -> dict[str, Any] | None:
 
 
 def get_proof(finding_id: str) -> dict[str, Any] | None:
-    if finding_id in {"FIND-1024", DEMO_FINDING_UUID}:
+    if settings.demo_mode_enabled and finding_id in {"FIND-1024", DEMO_FINDING_UUID}:
         proof = copy.deepcopy(get_it_demo_proof_bundle())
         proof["id"] = finding_id
         proof["status"] = STATUS_OVERRIDES.get("FIND-1024", proof["status"])
@@ -351,12 +354,39 @@ def fail_uploaded_document(document_id: str, error: str) -> None:
 
 
 def get_graph() -> dict[str, Any]:
-    return {"nodes": copy.deepcopy(GRAPH_NODES), "edges": copy.deepcopy(GRAPH_EDGES), "updated_at": now_iso(), "source": "TRACE workspace"}
+    if settings.demo_mode_enabled:
+        nodes, edges = GRAPH_NODES, GRAPH_EDGES
+    else:
+        document_ids = {f"doc:{document_id}" for document_id in UPLOADED_DOCUMENTS}
+        finding_ids = {f"finding:{item['summary']['reference']}" for item in UPLOADED_PROOFS.values()}
+        visible_ids = document_ids | finding_ids | {"reg:certin"}
+        nodes = [node for node in GRAPH_NODES if node["id"] in visible_ids]
+        edges = [edge for edge in GRAPH_EDGES if edge["source"] in visible_ids and edge["target"] in visible_ids]
+    return {"nodes": copy.deepcopy(nodes), "edges": copy.deepcopy(edges), "updated_at": now_iso(), "source": "TRACE workspace"}
 
 
 def get_overview() -> dict[str, Any]:
-    dynamic_count = len(UPLOADED_PROOFS)
     findings = list_findings()
+    documents = list_documents()
+    if not settings.demo_mode_enabled:
+        priorities = {priority: sum(1 for item in findings if item["priority"] == priority) for priority in ("CRITICAL", "HIGH", "MEDIUM", "LOW")}
+        return {
+            "kpis": {
+                "total_documents": len(documents),
+                "total_obligations": sum(int((item.get("metadata_json") or {}).get("obligations_extracted", 0)) for item in documents),
+                "total_conflicts": sum(1 for item in findings if item.get("finding_type") == "CONFLICT"),
+                "high_risk_count": priorities["CRITICAL"] + priorities["HIGH"],
+                "regulatory_changes_count": 0,
+                "affected_contracts_count": 0,
+            },
+            "compliance_areas": {"Cybersecurity": 0, "Data Protection": 0, "Contracts": 0, "Vendor Compliance": 0, "IT Policies": 0, "Regulatory Changes": 0},
+            "risk_distribution": priorities,
+            "conflict_overview": {"CONTRACT_VS_POLICY": 0, "CONTRACT_VS_REGULATION": 0, "POLICY_VS_REGULATION": 0, "CONTRACT_VS_CONTRACT": 0},
+            "priority_findings": findings[:6],
+            "recent_activity": copy.deepcopy(ACTIVITY[:8]),
+            "updated_at": now_iso(),
+        }
+    dynamic_count = len(UPLOADED_PROOFS)
     return {
         "kpis": {
             "total_documents": len(DEMO_DOCUMENTS) + len(UPLOADED_DOCUMENTS),
@@ -399,7 +429,7 @@ def reset_runtime() -> None:
     STATUS_OVERRIDES.clear()
     GRAPH_NODES.clear()
     GRAPH_EDGES.clear()
-    nodes, edges = _graph_seed()
+    nodes, edges = _graph_seed() if settings.demo_mode_enabled else ([], [])
     GRAPH_NODES.extend(nodes)
     GRAPH_EDGES.extend(edges)
 

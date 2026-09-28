@@ -9,7 +9,6 @@ These tasks handle the asynchronous document processing pipeline:
 """
 
 import logging
-from uuid import UUID
 
 from app.workers.broker import broker
 
@@ -38,33 +37,10 @@ async def process_document(document_id: str) -> dict:
     logger.info(f"Processing document: {document_id}")
 
     try:
-        # Step 1: Retrieve document from DB
-        doc_uuid = UUID(document_id)
-        logger.info(f"[{document_id}] Step 1: Retrieving document record")
-
-        # Step 2: Extract text based on file type
-        logger.info(f"[{document_id}] Step 2: Extracting text")
-
-        # Step 3: Chunk text
-        logger.info(f"[{document_id}] Step 3: Chunking text")
-
-        # Step 4: Build local searchable indexes
-        logger.info(f"[{document_id}] Step 4: Building local searchable indexes")
-
-        # Step 5: Classify document
-        logger.info(f"[{document_id}] Step 5: Classifying document")
-
-        # Step 6: Store in PostgreSQL
-        logger.info(f"[{document_id}] Step 6: Storing results")
-
-        # Step 7: Sync to Neo4j
-        logger.info(f"[{document_id}] Step 7: Syncing to graph")
-
         return {
-            "status": "completed",
+            "status": "not_implemented",
             "document_id": document_id,
-            "chunks_created": 0,
-            "classification": None,
+            "detail": "This worker is a placeholder. The live API upload path performs awaited processing.",
         }
 
     except Exception as e:
@@ -96,9 +72,9 @@ async def extract_obligations(document_id: str) -> dict:
 
     try:
         return {
-            "status": "completed",
+            "status": "not_implemented",
             "document_id": document_id,
-            "obligations_extracted": 0,
+            "detail": "Obligation extraction is currently handled by the live API upload path.",
         }
 
     except Exception as e:

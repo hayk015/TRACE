@@ -1,5 +1,14 @@
 "use client"
 
+import { useEffect } from "react"
+
+declare global {
+  interface Window {
+    TRACE_getAuthToken?: () => Promise<string | null>
+    TRACE_uploadDocument?: (file: File) => Promise<unknown>
+  }
+}
+
 interface TraceWorkspaceFrameProps {
   view?: string
   findingId?: string
@@ -11,6 +20,30 @@ export function TraceWorkspaceFrame({
   findingId,
   authenticated = true,
 }: TraceWorkspaceFrameProps) {
+  useEffect(() => {
+    window.TRACE_getAuthToken = async () => {
+      try {
+        const { auth, isFirebaseConfigured } = await import("@/lib/firebase")
+        if (isFirebaseConfigured && auth.currentUser) {
+          return auth.currentUser.getIdToken()
+        }
+      } catch {
+        // The backend verifies any fallback demo token independently.
+      }
+      return process.env.NEXT_PUBLIC_DEMO_MODE === "true"
+        ? localStorage.getItem("trace_token")
+        : null
+    }
+    window.TRACE_uploadDocument = async (file) => {
+      const { api } = await import("@/lib/api")
+      return api.uploadDocument(file)
+    }
+    return () => {
+      delete window.TRACE_getAuthToken
+      delete window.TRACE_uploadDocument
+    }
+  }, [])
+
   // Always pass the API base so the static SPA never falls back to localhost.
   // In production this is the deployed backend URL set via NEXT_PUBLIC_API_URL.
   // In development the Next.js rewrite proxy at /api/v1/* handles requests, so

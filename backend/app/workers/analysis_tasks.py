@@ -35,10 +35,9 @@ async def run_conflict_analysis(company_id: str) -> dict:
 
     try:
         return {
-            "status": "completed",
+            "status": "not_implemented",
             "company_id": company_id,
-            "findings_created": 0,
-            "conflicts_detected": 0,
+            "detail": "Conflict analysis worker is a placeholder and did not process company documents.",
         }
 
     except Exception as e:
@@ -68,9 +67,9 @@ async def calculate_risk_scores(finding_id: str) -> dict:
 
     try:
         return {
-            "status": "completed",
+            "status": "not_implemented",
             "finding_id": finding_id,
-            "risk_score": 0.0,
+            "detail": "Risk scoring worker is a placeholder and did not update the finding.",
         }
 
     except Exception as e:
@@ -92,12 +91,9 @@ async def poll_connectors() -> dict:
     logger.info("Polling connectors for document changes")
 
     try:
-        changes_detected = 0
-        logger.info(f"Connector polling complete. {changes_detected} changes detected.")
-
         return {
-            "status": "completed",
-            "changes_detected": changes_detected,
+            "status": "not_implemented",
+            "detail": "Connector polling worker is a placeholder and no connectors were polled.",
             "timestamp": datetime.utcnow().isoformat(),
         }
 
@@ -128,10 +124,9 @@ async def run_impact_analysis(document_id: str) -> dict:
 
     try:
         return {
-            "status": "completed",
+            "status": "not_implemented",
             "document_id": document_id,
-            "affected_findings": 0,
-            "recalculated_risks": 0,
+            "detail": "Impact analysis worker is a placeholder and did not analyze graph dependencies.",
         }
 
     except Exception as e:

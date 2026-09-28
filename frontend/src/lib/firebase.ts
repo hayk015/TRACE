@@ -26,24 +26,20 @@ import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 // Client-side Firebase Configuration
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyD_9gEIkv2pY90faUwPSGqJmPWrCyhwxEc",
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "trace-d9c77.firebaseapp.com",
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "trace-d9c77",
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "trace-d9c77.firebasestorage.app",
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "260807839431",
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:260807839431:web:601ebbf265ced603b9f8e2",
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "your-web-api-key",
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "your-project.firebaseapp.com",
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "your-project-id",
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "your-project.firebasestorage.app",
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "your-sender-id",
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "your-app-id",
 };
 
-export const isFirebaseConfigured = Boolean(
-  process.env.NEXT_PUBLIC_FIREBASE_API_KEY &&
-  !process.env.NEXT_PUBLIC_FIREBASE_API_KEY.includes('Dummy') &&
-  !process.env.NEXT_PUBLIC_FIREBASE_API_KEY.startsWith('your-') &&
-  process.env.NEXT_PUBLIC_FIREBASE_APP_ID &&
-  !process.env.NEXT_PUBLIC_FIREBASE_APP_ID.includes('dummy')
+export const isFirebaseConfigured = Object.values(firebaseConfig).every(
+  (value) => value.trim().length > 0 && !/^(your-|replace-|placeholder)/i.test(value),
 );
 
 // Initialize Firebase (Singleton)
-const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig, isFirebaseConfigured ? undefined : 'trace-unconfigured');
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
@@ -205,6 +201,15 @@ export async function uploadReportDocument(
   }, { merge: true });
 
   return downloadUrl;
+}
+
+export async function uploadDocumentToStorage(
+  file: File,
+  storagePath: string,
+  contentType = file.type || "application/octet-stream",
+): Promise<void> {
+  const fileRef = ref(storage, storagePath);
+  await uploadBytes(fileRef, file, { contentType });
 }
 
 // ---------------------------------------------------------------------------

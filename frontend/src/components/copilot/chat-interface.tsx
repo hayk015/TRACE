@@ -20,7 +20,7 @@ const samplePrompts = [
 interface Message extends ChatMessageType { citations?: Citation[]; conflict_confidence?: number; risk_score?: number; provider?: string; graph_context_used?: boolean; graph_source?: string; graph_references?: ChatMessageType["graph_references"] }
 
 export function ChatInterface() {
-  const [messages, setMessages] = useState<Message[]>([{ id: 1, role: "assistant", content: "I’m TRACE Copilot, running on local Llama 3.1 and the TRACE knowledge graph. Ask about contracts, regulations, relationships, or uploaded evidence." }])
+  const [messages, setMessages] = useState<Message[]>([{ id: 1, role: "assistant", content: "I’m TRACE Copilot, grounded in the TRACE workspace and knowledge graph. Ask about contracts, regulations, relationships, or uploaded evidence." }])
   const [input, setInput] = useState("")
   const [busy, setBusy] = useState(false)
   const [streamStatus, setStreamStatus] = useState<string | null>(null)

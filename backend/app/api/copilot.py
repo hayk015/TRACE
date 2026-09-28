@@ -155,7 +155,7 @@ async def _graph_context(message: ChatMessage) -> tuple[list[dict[str, Any]], st
 
     # A standalone test/demo run should not wait on a remote Aura DNS lookup.
     # A real PostgreSQL-backed run attempts Neo4j first and falls back cleanly.
-    if not (settings.DEMO_MODE and not database_module.is_database_available):
+    if not (settings.demo_mode_enabled and not database_module.is_database_available):
         aura_graph = await fetch_graph()
         if aura_graph:
             graph = aura_graph
@@ -240,7 +240,7 @@ def _prompt(
         )
 
     system = (
-        "You are TRACE Copilot, an IT legal and compliance assistant running on local Llama 3.1. "
+        "You are TRACE Copilot, an IT legal and compliance assistant. "
         "Answer only from the retrieved evidence below. Never invent legal rules, deadlines, penalties, "
         "entities, or citations. If the evidence is insufficient, say so plainly and recommend human review. "
         "Use the knowledge graph to explain entities and relationships, and clearly say when a relationship "
@@ -293,7 +293,7 @@ def _offline_response(
         )
         extra_graph = f"\n\nKnowledge graph context:\n{graph_summary}" if graph_summary else ""
         response = (
-            "**Offline evidence-only mode:** Local Llama could not be reached, so TRACE did not generate a model answer. "
+            "**Offline evidence-only mode:** The configured language model could not be reached, so TRACE did not generate a model answer. "
             "These are the verified workspace excerpts matching your question:\n\n"
             f"{summary or '- Matching source metadata was found; open the linked evidence cards for details.'}"
             f"{extra_graph}"
@@ -439,6 +439,14 @@ async def get_chat_history():
 
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
+    if not settings.demo_mode_enabled:
+        token = websocket.query_params.get("token", "")
+        try:
+            from app.firebase_service import verify_firebase_id_token
+            verify_firebase_id_token(token)
+        except Exception:
+            await websocket.close(code=1008, reason="A valid Firebase ID token is required.")
+            return
     await websocket.accept()
     try:
         while True:

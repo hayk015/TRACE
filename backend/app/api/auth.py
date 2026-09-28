@@ -49,9 +49,9 @@ DEMO_USERS: dict[str, User] = {
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def register(user_in: UserCreate, db: Optional[AsyncSession] = Depends(get_db)):
+    if not settings.demo_mode_enabled:
+        raise HTTPException(status_code=403, detail="Create accounts through Firebase Authentication.")
     if db is None:
-        if not settings.DEMO_MODE:
-            raise HTTPException(status_code=503, detail="Registration is unavailable while the database is offline")
         if user_in.email in DEMO_USERS:
             raise HTTPException(status_code=400, detail="Email already registered")
         new_user = User(
@@ -99,12 +99,14 @@ async def register(user_in: UserCreate, db: Optional[AsyncSession] = Depends(get
 
 @router.post("/login", response_model=Token)
 async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Optional[AsyncSession] = Depends(get_db)):
+    if not settings.demo_mode_enabled:
+        raise HTTPException(status_code=403, detail="Sign in through Firebase Authentication.")
     user = None
     if db is not None:
         result = await db.execute(select(User).where(User.email == form_data.username))
         user = result.scalar_one_or_none()
     
-    if user is None and settings.DEMO_MODE:
+    if user is None and settings.demo_mode_enabled:
         user = DEMO_USERS.get(form_data.username)
         # Ensure default demo user exists
         if user is None and form_data.username == settings.DEMO_LOGIN_EMAIL:

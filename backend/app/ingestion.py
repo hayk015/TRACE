@@ -7,34 +7,68 @@ integration is enabled. The extractor preserves page boundaries when possible.
 from __future__ import annotations
 
 import re
+from html.parser import HTMLParser
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 
-def extract_text(file_path: str) -> str:
-    path = Path(file_path)
-    suffix = path.suffix.lower()
+class _HTMLTextExtractor(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.parts: list[str] = []
+        self._ignored_depth = 0
+
+    def handle_starttag(self, tag: str, _attrs: list[tuple[str, str | None]]) -> None:
+        if tag in {"script", "style"}:
+            self._ignored_depth += 1
+        elif tag in {"p", "br", "div", "li", "h1", "h2", "h3", "tr"} and not self._ignored_depth:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in {"script", "style"} and self._ignored_depth:
+            self._ignored_depth -= 1
+
+    def handle_data(self, data: str) -> None:
+        if not self._ignored_depth and data.strip():
+            self.parts.append(data.strip())
+
+
+def extract_text(source: str | Path | bytes, filename: str | None = None) -> str:
+    path = Path(source) if not isinstance(source, bytes) else None
+    suffix = Path(filename or path.name if path else filename or "").suffix.lower()
+    content = source if isinstance(source, bytes) else path.read_bytes()
     if suffix == ".pdf":
         try:
             import fitz  # PyMuPDF
 
-            document = fitz.open(path)
+            document = fitz.open(stream=content, filetype="pdf")
             pages = [f"[Page {index + 1}]\n{page.get_text()}" for index, page in enumerate(document)]
-            return "\n\n".join(pages).strip()
-        except Exception:
-            return ""
+            text = "\n\n".join(pages).strip()
+            if not text:
+                raise ValueError("PDF contains no extractable text")
+            return text
+        except Exception as exc:
+            raise RuntimeError(f"PDF text extraction failed: {exc}") from exc
     if suffix == ".docx":
         try:
             from docx import Document as DocxDocument
 
-            document = DocxDocument(path)
-            return "\n".join(paragraph.text for paragraph in document.paragraphs if paragraph.text.strip()).strip()
-        except Exception:
-            return ""
-    try:
-        return path.read_text(encoding="utf-8", errors="ignore").strip()
-    except Exception:
-        return ""
+            document = DocxDocument(BytesIO(content))
+            text = "\n".join(paragraph.text for paragraph in document.paragraphs if paragraph.text.strip()).strip()
+            if not text:
+                raise ValueError("DOCX contains no extractable text")
+            return text
+        except Exception as exc:
+            raise RuntimeError(f"DOCX text extraction failed: {exc}") from exc
+    text = content.decode("utf-8", errors="replace").strip()
+    if suffix == ".html":
+        parser = _HTMLTextExtractor()
+        parser.feed(text)
+        text = " ".join(parser.parts).strip()
+    if not text:
+        raise ValueError("Document contains no extractable text")
+    return text
 
 
 def chunk_text(text: str, max_chars: int = 1200) -> list[dict[str, Any]]:

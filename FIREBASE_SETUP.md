@@ -1,135 +1,53 @@
-# Firebase Frontend Setup Guide
+# Firebase Setup
 
-## Overview
+TRACE uses Firebase Authentication for browser sign-in and Firebase Storage for document bytes. Firebase Admin credentials are used only by FastAPI; they must never be placed in frontend variables.
 
-TRACE uses **Firebase Authentication** for secure login and **Cloud Firestore** to store user profiles, policy reports, and graph snapshots.
+## Firebase project
 
----
+1. Create or select a Firebase project and register a Web App.
+2. Enable **Authentication > Sign-in method > Email/Password**.
+3. Enable **Cloud Storage** and select a bucket. Use the same project and bucket for the browser SDK and Firebase Admin SDK.
+4. Add local and deployed frontend hostnames to **Authentication > Settings > Authorized domains**.
+5. Copy the Web App configuration into `frontend/.env.local` for local work and the matching `NEXT_PUBLIC_*` variables in the frontend Vercel project. See [`frontend/.env.example`](frontend/.env.example).
 
-## Step 1: Register a Web App in Firebase Console
+## Storage rules
 
-1. Open [Firebase Console → Project `trace-d9c77`](https://console.firebase.google.com/project/trace-d9c77)
-2. Click the **gear icon ⚙️** → **Project Settings**
-3. Scroll to **Your apps** section
-4. Click the **`</>`** (Web) icon or **Add app** → choose **Web**
-5. App nickname: `TRACE Web` → click **Register app**
-6. Copy the `firebaseConfig` object shown
+The browser uploads only to its own UID-scoped path. FastAPI verifies the Firebase ID token, checks that path against the verified UID, then reads the object through Firebase Admin.
 
----
-
-## Step 2: Fill in `frontend/.env.local`
-
-Open `D:\projects\trace\frontend\.env.local` and paste the values:
-
-```env
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api/v1
-
-NEXT_PUBLIC_FIREBASE_API_KEY=AIzaSy...            ← from firebaseConfig.apiKey
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=trace-d9c77.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=trace-d9c77
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=trace-d9c77.appspot.com
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=102875...  ← from firebaseConfig.messagingSenderId
-NEXT_PUBLIC_FIREBASE_APP_ID=1:102875...:web:abc123  ← from firebaseConfig.appId
-```
-
----
-
-## Step 3: Enable Email/Password Sign-In
-
-1. Firebase Console → **Authentication** → **Sign-in method** tab
-2. Click **Email/Password** → toggle **Enable** → **Save**
-
----
-
-## Step 4: Set Firestore Security Rules
-
-Firebase Console → **Firestore Database** → **Rules** tab → paste:
-
-```
+```text
 rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // Users can only read/write their own profile
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-    // Authenticated users can read/write policy reports
-    match /policy_reports/{reportId} {
-      allow read, write: if request.auth != null;
-    }
-    // Graph snapshots: read only by authenticated users, write by backend only
-    match /graphs/{doc} {
-      allow read: if request.auth != null;
-      allow write: if false;
-    }
-    match /graph_snapshots/{snapId} {
-      allow read: if request.auth != null;
-      allow write: if false;
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /documents/{uid}/{path=**} {
+      allow create: if request.auth != null
+                    && request.auth.uid == uid
+                    && request.resource.size < 25 * 1024 * 1024
+                    && request.resource.contentType.matches(
+                      'application/pdf|application/vnd.openxmlformats-officedocument.wordprocessingml.document|text/plain|text/markdown|text/html'
+                    );
+      allow read, update, delete: if false;
     }
   }
 }
 ```
 
-Click **Publish**.
+Validate MIME type behavior for the browsers and document types used by your organization before enforcing these rules. The backend also validates the file extension and byte limit.
 
----
+## Firebase Admin credentials
 
-## Step 5: Start the Full Stack
+Create a service account with only the Firebase permissions TRACE needs. For local development, provide its JSON through `FIREBASE_CREDENTIALS_PATH` or `FIREBASE_CREDENTIALS_JSON` in `backend/.env`. For Vercel, store the full JSON in the backend project's server-only `FIREBASE_CREDENTIALS_JSON` secret. Never commit the file or expose it through a `NEXT_PUBLIC_*` variable.
 
-Open **two PowerShell terminals**:
+Required backend settings:
 
-**Terminal 1 — Backend:**
-```powershell
-cd D:\projects\trace\backend
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```env
+FIREBASE_PROJECT_ID=your-project-id
+FIREBASE_STORAGE_BUCKET=your-project.firebasestorage.app
+FIREBASE_STORAGE_PREFIX=documents
+FIREBASE_CREDENTIALS_JSON=
 ```
 
-**Terminal 2 — Frontend:**
-```powershell
-cd D:\projects\trace\frontend
-npm run dev
-```
+## Authentication flow
 
-Navigate to **http://localhost:3000**
+Firebase Auth signs the user in in the browser and issues an ID token. The frontend sends that token as a Bearer token to `/api/v1/*`; FastAPI verifies it with Firebase Admin before serving protected endpoints. `/api/v1/firebase/auth/sync` also verifies the submitted ID token and assigns no privileged role based on client input. There is no client-controlled session cookie.
 
-You will be redirected to the **TRACE Login page**.
-
----
-
-## Auth Flow
-
-```
-http://localhost:3000
-    ↓
-middleware.ts checks 'trace_firebase_session' cookie
-    ↓ no cookie
-Redirect to /login
-    ↓
-User logs in with Firebase Email/Password
-    ↓
-Firebase returns ID Token
-    ↓
-Client sets cookie: trace_firebase_session=1
-Backend receives ID token: POST /api/v1/firebase/auth/sync
-Firestore /users/{uid} is created/updated
-    ↓
-Redirect to /dashboard
-    ↓
-Header shows real name, email, role from Firestore
-Sidebar shows Sign Out button
-```
-
----
-
-## Test Credentials (First Run)
-
-Register a new account on the login page:
-- **Email**: any valid email
-- **Password**: min 8 characters
-- **Role**: Compliance Analyst / Officer / Legal Counsel
-
-Or use the demo mode backend credentials (set in `backend/.env`):
-- **Demo Email**: `demo@trace.ai`
-- **Demo Password**: `password123`
-
-> ⚠️ Demo credentials only work with the FastAPI backend (`/auth/login`). For Firebase, register a new account on the login page.
+For local password-based demonstrations only, both backend `DEMO_MODE=true` with a non-empty private `SECRET_KEY` and `DEMO_LOGIN_PASSWORD`, and frontend `NEXT_PUBLIC_DEMO_MODE=true` must be explicitly enabled. Demo mode is disabled automatically on Vercel and in `ENVIRONMENT=production`.

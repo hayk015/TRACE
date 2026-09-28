@@ -30,34 +30,20 @@ _bucket = None
 
 
 def get_firebase_credentials_path() -> Path | None:
-    """Resolve the service account credentials path from settings or backend root."""
-    if settings.FIREBASE_CREDENTIALS_PATH:
-        p = Path(settings.FIREBASE_CREDENTIALS_PATH)
-        if not p.is_absolute():
-            # Check relative to backend dir or current working dir
-            backend_dir = Path(__file__).resolve().parents[1]
-            candidate = backend_dir / p
-            if candidate.exists():
-                return candidate
-            if p.exists():
-                return p.resolve()
-        elif p.exists():
-            return p
-
-    # Fallback search for any trace-*-firebase-adminsdk-*.json in backend dir
-    backend_dir = Path(__file__).resolve().parents[1]
-    candidates = list(backend_dir.glob("*firebase-adminsdk*.json"))
-    if candidates:
-        return candidates[0]
-
-    return None
+    """Resolve only the explicitly configured server-side credential file."""
+    if not settings.FIREBASE_CREDENTIALS_PATH:
+        return None
+    path = Path(settings.FIREBASE_CREDENTIALS_PATH)
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parents[1] / path
+    return path if path.is_file() else None
 
 
 def init_firebase() -> bool:
     """Initialize Firebase Admin app if not already initialized."""
     global _app, _db, _bucket
 
-    if _app is not None and _db is not None:
+    if _app is not None:
         return True
 
     cred_path = get_firebase_credentials_path()
@@ -69,7 +55,7 @@ def init_firebase() -> bool:
     try:
         if not firebase_admin._apps:
             cred = credentials.Certificate(json.loads(credentials_json)) if credentials_json else credentials.Certificate(str(cred_path))
-            storage_bucket = settings.FIREBASE_STORAGE_BUCKET or f"{settings.FIREBASE_PROJECT_ID}.appspot.com"
+            storage_bucket = settings.FIREBASE_STORAGE_BUCKET or f"{settings.FIREBASE_PROJECT_ID}.firebasestorage.app"
             _app = firebase_admin.initialize_app(cred, {
                 "storageBucket": storage_bucket,
                 "projectId": settings.FIREBASE_PROJECT_ID,
@@ -77,7 +63,11 @@ def init_firebase() -> bool:
         else:
             _app = firebase_admin.get_app()
 
-        _db = firestore.client()
+        try:
+            _db = firestore.client()
+        except Exception as e:
+            _db = None
+            logger.warning("Firebase Firestore is unavailable: %s", e)
         try:
             _bucket = storage.bucket()
         except Exception as e:
@@ -92,6 +82,14 @@ def init_firebase() -> bool:
 
 def is_firebase_available() -> bool:
     return init_firebase() and _db is not None
+
+
+def is_firebase_auth_available() -> bool:
+    return init_firebase() and _app is not None
+
+
+def is_firebase_storage_available() -> bool:
+    return init_firebase() and _bucket is not None
 
 
 def get_firestore_client() -> Optional[FirestoreClient]:
@@ -109,6 +107,19 @@ def verify_firebase_id_token(id_token: str) -> dict[str, Any]:
     if not init_firebase():
         raise RuntimeError("Firebase is not initialized")
     return fb_auth.verify_id_token(id_token)
+
+
+def download_document_from_storage(storage_path: str, uid: str) -> bytes:
+    """Download a document only from the authenticated user's Storage prefix."""
+    if not init_firebase() or _bucket is None:
+        raise RuntimeError("Firebase Storage is not configured")
+    prefix = f"{settings.FIREBASE_STORAGE_PREFIX}/{uid}/"
+    if not storage_path.startswith(prefix) or ".." in Path(storage_path).parts:
+        raise ValueError("Storage path is outside the authenticated user's document area")
+    blob = _bucket.blob(storage_path)
+    if not blob.exists():
+        raise FileNotFoundError("Uploaded document was not found in Firebase Storage")
+    return blob.download_as_bytes()
 
 
 def sync_user_to_firestore(uid: str, email: str, full_name: Optional[str] = None, role: str = "ANALYST") -> dict[str, Any]:

@@ -1,3 +1,5 @@
+2. Create `backend/.env` from `backend/.env.example`. Set `DATABASE_URL` and Firebase Admin configuration. For local password-based demonstration only, set `DEMO_MODE=true`, a private `SECRET_KEY`, and `DEMO_LOGIN_PASSWORD`.
+3. Create `frontend/.env.local` from `frontend/.env.example`. Enter the Firebase Web App configuration from Firebase Console. For local development use `NEXT_PUBLIC_API_URL=/api/v1` and `BACKEND_API_URL=http://127.0.0.1:8000`. For password-based local demo only, set `NEXT_PUBLIC_DEMO_MODE=true` and backend `DEMO_MODE=true`, `SECRET_KEY`, and `DEMO_LOGIN_PASSWORD`.
 # TRACE — Traceable Reasoning & Compliance Engine
 
 <div align="center">
@@ -30,9 +32,9 @@ Continuously retrieves organizational documents, normalizes obligations, detects
 
 Organizations fragment critical compliance obligations across Master Service Agreements (MSAs), Statements of Work (SOWs), Data Processing Addenda (DPAs), cybersecurity incident playbooks, and statutory directives (e.g., CERT-In, DPDP, TRAI, IT Act).
 
-TRACE unifies this fragmented landscape into a single, continuously updated, evidence-backed workspace. Rather than delegating compliance decisions to an unconstrained black-box LLM, **TRACE combines deterministic software rules with a local Llama 3.1 model**:
+TRACE unifies this fragmented landscape into a single, evidence-backed workspace. Rather than delegating compliance decisions to an unconstrained black-box LLM, **TRACE combines deterministic software rules with a configurable OpenAI-compatible model in production**:
 - **Deterministic verification** calculates conflict confidence, deadline urgency, financial liability, and risk scores.
-- **Local Ollama (Llama 3.1)** generates explanations and synthesizes context without transmitting sensitive corporate documents to third-party hosted APIs.
+- **OpenAI-compatible API in production, optional local Ollama for development** generates explanations and synthesizes context. Choose and assess the provider according to your data-handling requirements.
 - **Strict citation entailment** guarantees that every assertion points to verified document IDs, clauses, pages, and graph relationships.
 
 ---
@@ -64,7 +66,7 @@ TRACE unifies this fragmented landscape into a single, continuously updated, evi
                ▼                         ▼                           ▼
 ┌───────────────────────────┐ ┌────────────────────┐ ┌─────────────────────────────┐
 │    RELATIONAL / VECTOR    │ │  KNOWLEDGE GRAPH   │ │      LOCAL AI ENGINE        │
-│   PostgreSQL 15+ / pgvector│ │ Neo4j Aura / Bolt  │ │   Ollama (Llama 3.1 local)  │
+│   PostgreSQL 15+ / pgvector│ │ Neo4j Aura / Bolt  │ │   OpenAI-compatible API     │
 │   (Documents, Chunks,     │ │ (Entities, Clauses,│ │ (Language explanation only; │
 │    Obligations, Findings) │ │  Obligations, Laws)│ │  no unverified citations)   │
 │   *In-Memory Demo Fallback│ │ *Local Graph Fallbk│ │ *Offline Evidence Fallback  │
@@ -86,7 +88,7 @@ Knowledge Graph Context Injection (Neo4j Aura relationships; fallback to workspa
 Strict Evidence Bundle Assembled (Source clauses, statutory rules, conflict metrics)
     │
     ▼
-Local Llama 3.1 Synthesis via Ollama (Explanation generation with bounded context)
+  Configured OpenAI-compatible synthesis (optional local Ollama for development)
     │
     ▼
 Server-Sent Events (SSE) Stream / JSON Response with Verified Provenance Citations
@@ -96,18 +98,18 @@ Server-Sent Events (SSE) Stream / JSON Response with Verified Provenance Citatio
 
 ## Core Functional Modules
 
-| Module | Name | Responsibility |
-|:---:|---|---|
-| **M1** | **Enterprise Connector** | Multi-source document ingestion (manual upload for PDF, DOCX, TXT, MD, HTML; extensible to SharePoint & S3). |
-| **M2** | **Document Intelligence** | Structural text extraction, semantic chunking, classification, and OCR preprocessing. |
-| **M3** | **Obligation Extraction** | Extracts structured obligations: **WHO** must do **WHAT**, for **WHOM**, **WHEN**, after which **TRIGGER**, under which **CONDITION**. |
-| **M4** | **Legal Intelligence** | Ingests statutory baselines (e.g., CERT-In 6-hour cybersecurity reporting, DPDP Act, TRAI, IT Act). |
-| **M5** | **Applicability Engine** | Determines legal jurisdiction, entity scope, and operational applicability of requirements. |
-| **M6** | **Knowledge Graph** | Builds cross-document relationship graph in Neo4j connecting documents, clauses, systems, vendors, and findings. |
-| **M7** | **Reasoning & Verification**| Hybrid AI reasoning compiling auditable proof bundles with claim-to-evidence verification. |
-| **M8** | **Conflict & Risk Engine** | Detects contradictory terms (e.g., vendor 72h SLA vs statutory 6h mandate) and calculates multi-factor risk scores. |
-| **M9** | **Executive Workspaces** | Comprehensive interactive operational views: Dashboard, Documents, Findings, Graph, and Action Center. |
-| **M10**| **TRACE Copilot** | Privacy-first conversational agent with real-time SSE token streaming, risk indicators, and clickable citations. |
+| Module  | Name                         | Responsibility                                                                                                                         |
+| :-----: | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **M1**  | **Enterprise Connector**     | Multi-source document ingestion (manual upload for PDF, DOCX, TXT, MD, HTML; extensible to SharePoint & S3).                           |
+| **M2**  | **Document Intelligence**    | Structural text extraction, semantic chunking, classification, and OCR preprocessing.                                                  |
+| **M3**  | **Obligation Extraction**    | Extracts structured obligations: **WHO** must do **WHAT**, for **WHOM**, **WHEN**, after which **TRIGGER**, under which **CONDITION**. |
+| **M4**  | **Legal Intelligence**       | Ingests statutory baselines (e.g., CERT-In 6-hour cybersecurity reporting, DPDP Act, TRAI, IT Act).                                    |
+| **M5**  | **Applicability Engine**     | Determines legal jurisdiction, entity scope, and operational applicability of requirements.                                            |
+| **M6**  | **Knowledge Graph**          | Builds cross-document relationship graph in Neo4j connecting documents, clauses, systems, vendors, and findings.                       |
+| **M7**  | **Reasoning & Verification** | Hybrid AI reasoning compiling auditable proof bundles with claim-to-evidence verification.                                             |
+| **M8**  | **Conflict & Risk Engine**   | Detects contradictory terms (e.g., vendor 72h SLA vs statutory 6h mandate) and calculates multi-factor risk scores.                    |
+| **M9**  | **Executive Workspaces**     | Comprehensive interactive operational views: Dashboard, Documents, Findings, Graph, and Action Center.                                 |
+| **M10** | **TRACE Copilot**            | Privacy-first conversational agent with real-time SSE token streaming, risk indicators, and clickable citations.                       |
 
 ---
 
@@ -141,22 +143,22 @@ Server-Sent Events (SSE) Stream / JSON Response with Verified Provenance Citatio
 - One-click SecOps dispatch, reviewer delegation, and compliance export.
 
 ### 6. TRACE Copilot
-- Conversational interface powered by local Llama 3.1.
+- Conversational interface powered by the configured OpenAI-compatible provider; local Ollama is optional for development.
 - Provides answers strictly grounded in retrieved evidence.
-- Full offline fallback mode: if Ollama is unreachable, TRACE displays **Offline Evidence-Only Mode** instead of hallucinating.
+- Evidence-only fallback mode: if the configured provider is missing or unreachable, TRACE displays **Offline Evidence-Only Mode** instead of hallucinating.
 
 ---
 
 ## Tech Stack
 
-| Layer | Technologies |
-|---|---|
-| **Frontend** | Next.js 15, React 19, TypeScript, Tailwind CSS, shadcn/ui, Radix UI, Lucide Icons, Recharts, Cytoscape.js, React Flow |
-| **Backend** | Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.x (Asyncio), asyncpg, Alembic, python-multipart, PyMuPDF, python-docx |
-| **Databases** | PostgreSQL 15+ (with `pgvector`), Neo4j Community Edition 5.x / Neo4j Aura (Bolt & Query API), Redis / Memurai |
-| **Asynchronous Tasks** | Taskiq + Redis Broker |
-| **AI / LLM** | Ollama running `llama3.1` (100% local, zero data egress) |
-| **Authentication** | OAuth2 Password Bearer with JWT (HS256) & Role-Based Access Control (RBAC) |
+| Layer                  | Technologies                                                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Frontend**           | Next.js 15, React 19, TypeScript, Tailwind CSS, shadcn/ui, Radix UI, Lucide Icons, Recharts, Cytoscape.js, React Flow  |
+| **Backend**            | Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.x (Asyncio), asyncpg, Alembic, python-multipart, PyMuPDF, python-docx |
+| **Databases**          | PostgreSQL 15+ (with `pgvector`), Neo4j Community Edition 5.x / Neo4j Aura (Bolt & Query API), Redis / Memurai         |
+| **Asynchronous Tasks** | Taskiq + Redis Broker                                                                                                  |
+| **AI / LLM**           | Configurable OpenAI-compatible endpoint; local Ollama is optional for development                                      |
+| **Authentication**     | Firebase Authentication ID tokens verified by Firebase Admin on FastAPI                                                |
 
 ---
 
@@ -167,11 +169,11 @@ Server-Sent Events (SSE) Stream / JSON Response with Verified Provenance Citatio
 - **PostgreSQL 15+** with `pgvector` extension *(Optional for standalone demo mode)*
 - **Redis** or **Memurai** on Windows *(Optional for standalone demo mode)*
 - **Neo4j 5.x+** or **Neo4j Aura** cloud instance *(Optional for standalone demo mode)*
-- **Ollama** with `llama3.1` model *(Optional for offline evidence mode)*
+- **Ollama** *(optional for local development only)*
 - **Tesseract OCR** *(Optional, for scanned document processing)*
 
 > [!NOTE]
-> **Built-in Resilience**: When databases (PostgreSQL, Neo4j, Redis) or Ollama are not running, TRACE automatically runs in **In-Memory Standalone Demo Mode** with pre-seeded enterprise compliance scenarios.
+> Demo data and password-based demo login are disabled by default. Set `DEMO_MODE=true` only for isolated local demonstrations; production uses PostgreSQL and Firebase Authentication.
 
 ---
 
@@ -219,10 +221,11 @@ pip install -e ".[dev]"
 cp .env.example .env
 ```
 
-#### 2. Configure Local AI (Ollama)
+#### 2. Configure Copilot (Optional)
+
+Production uses an OpenAI-compatible provider. Set `LLM_PROVIDER`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, and `OPENAI_API_KEY` on the backend. Missing credentials leave Copilot in evidence-only mode. To use Ollama locally, set `LLM_PROVIDER=ollama`, `OLLAMA_BASE_URL=http://127.0.0.1:11434`, and `OLLAMA_MODEL=llama3.1` in `backend/.env`, then run:
 
 ```bash
-# Pull and start local model
 ollama pull llama3.1
 ollama serve
 ```
@@ -230,10 +233,7 @@ ollama serve
 #### 3. Database Initialization (Optional)
 
 ```bash
-# Initialize PostgreSQL schema
-python scripts/setup_db.py
-
-# Run Alembic migrations
+# Apply PostgreSQL schema using the existing Alembic migrations
 cd backend
 alembic upgrade head
 
@@ -256,11 +256,7 @@ npm install
 cd backend
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
-# Terminal 2: Task Worker (Optional)
-cd backend
-taskiq worker app.workers.broker:broker
-
-# Terminal 3: Next.js Frontend
+# Terminal 2: Next.js Frontend
 cd frontend
 npm run dev
 ```
@@ -269,36 +265,18 @@ npm run dev
 
 ## Access Points
 
-| Service | URL | Description |
-|---|---|---|
-| **TRACE Dashboard** | `http://localhost:3000` | Complete Next.js Web Interface |
-| **API Documentation** | `http://localhost:8000/docs` | Interactive Swagger / OpenAPI Documentation |
-| **API Health Check** | `http://localhost:8000/health` | Backend Service Health Endpoint |
-| **Neo4j Aura Query** | `https://97f720ce.databases.neo4j.io` | Live Graph Cloud Instance |
+| Service               | URL                            | Description                                 |
+| --------------------- | ------------------------------ | ------------------------------------------- |
+| **TRACE Dashboard**   | `http://localhost:3000`        | Complete Next.js Web Interface              |
+| **API Documentation** | `http://localhost:8000/docs`   | Interactive Swagger / OpenAPI Documentation |
+| **API Health Check**  | `http://localhost:8000/health` | Backend Service Health Endpoint             |
+| **Neo4j Aura Query**  | Configured in `NEO4J_URI`      | Optional live graph integration             |
 
 ---
 
-## Configuration (`.env`)
+## Environment Configuration
 
-Key backend configuration settings in `backend/.env`:
-
-| Variable | Default | Description |
-|---|---|---|
-| `DATABASE_URL` | `postgresql+asyncpg://postgres:...@localhost:5432/trace_db` | Asynchronous PostgreSQL connection string. |
-| `AUTO_CREATE_SCHEMA` | `true` | Automatically synchronizes relational tables on startup. |
-| `DEMO_MODE` | `true` | Enables fallback in-memory state when DB is absent. |
-| `NEO4J_URI` | `neo4j+s://97f720ce.databases.neo4j.io` | Neo4j Aura Bolt protocol URI. |
-| `NEO4J_USER` | `neo4j` | Neo4j username. |
-| `NEO4J_PASSWORD` | `...` | Neo4j Aura password. |
-| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Ollama local API base URL. |
-| `OLLAMA_MODEL` | `llama3.1` | Local model name. |
-| `FRONTEND_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Permitted CORS origins for local and deployed frontends. |
-| `FRONTEND_ORIGIN_REGEX`| `https://.*\.vercel\.app` | Auto-permits all Vercel preview and production deployments. |
-
-Frontend configuration in `frontend/.env.local`:
-```text
-NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
-```
+Start from [`backend/.env.example`](backend/.env.example) and [`frontend/.env.example`](frontend/.env.example). Keep backend credentials in the backend runtime only; only Firebase web-app settings and the relative API path belong in `NEXT_PUBLIC_*` variables. Never commit `.env`, service-account JSON, database URLs, private API keys, or passwords.
 
 ---
 
@@ -334,12 +312,14 @@ The backend exposes a clean REST API under `/api/v1`:
 
 ```text
 Authentication
-  POST   /api/v1/auth/login             OAuth2 JWT password login
+  POST   /api/v1/firebase/auth/sync     Verify Firebase ID token and sync user profile
   GET    /api/v1/auth/me                Get current authenticated user
+  POST   /api/v1/auth/login             Local demo only; disabled in production
 
 Documents
   GET    /api/v1/documents              List all documents with extraction status
-  POST   /api/v1/documents/upload       Upload & ingest source file (PDF, DOCX, TXT, MD)
+  POST   /api/v1/documents/upload/storage Register a Firebase Storage object and process it
+  POST   /api/v1/documents/upload       Local demo only; production bytes use Firebase Storage
   GET    /api/v1/documents/{id}         Get document details and metadata
   GET    /api/v1/documents/{id}/chunks  Get indexed text chunks
   GET    /api/v1/documents/{id}/obligations  Get normalized obligation records
@@ -387,16 +367,117 @@ python scripts/e2e_verify.py
 
 ## Deployment Architecture
 
-TRACE is designed for decoupled cloud deployment:
+TRACE deploys as two Vercel projects from the existing monorepo. This does not use Docker.
 
-- **Frontend → Vercel**:
-  - Set root directory to `frontend`.
-  - Add environment variable: `NEXT_PUBLIC_API_URL=https://your-backend.domain.com/api/v1`.
-  - For detailed Vercel instructions, see [VERCEL_DEPLOYMENT.md](file:///d:/projects/trace/VERCEL_DEPLOYMENT.md).
-- **Backend → Container Host** (Render, Railway, Fly.io, Cloud Run):
-  - Use `backend/Dockerfile`.
-  - Configure environment variables from `backend/.env.example`.
-  - Worker process (optional): `taskiq worker app.workers.broker:broker`.
+### Local Setup
+
+1. Install Python 3.11+, Node.js 18+, PostgreSQL with `pgvector`, and (optionally) Neo4j Aura and Ollama.
+2. Create `backend/.env` from `backend/.env.example`. Set `DATABASE_URL`, a random `SECRET_KEY`, and Firebase Admin configuration. For local password-based demonstration only, set `DEMO_MODE=true` and set a private `DEMO_LOGIN_PASSWORD`.
+3. Create `frontend/.env.local` from `frontend/.env.example`. Enter the Firebase Web App configuration from Firebase Console. For local development use `NEXT_PUBLIC_API_URL=/api/v1` and leave `BACKEND_API_URL=http://127.0.0.1:8000`.
+4. Install dependencies and migrate PostgreSQL:
+
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+alembic upgrade head
+cd ..\frontend
+npm install
+```
+
+5. Run `uvicorn app.main:app --reload --host 127.0.0.1 --port 8000` from `backend`, then run `npm run dev` from `frontend`.
+
+### Vercel Deployment
+
+Create two Vercel projects linked to the same repository:
+
+- Frontend project root directory: `frontend` (Next.js). Set `NEXT_PUBLIC_API_URL=/api/v1` and `BACKEND_API_URL=https://<backend-project>.vercel.app`. `BACKEND_API_URL` is server-only; Next rewrites `/api/v1/*` to the backend.
+- Backend project root directory: `backend` (Python). Its Vercel configuration exposes `api/index.py` as FastAPI and routes `/api/v1/*` to the app. Do not set a `NEXT_PUBLIC_API_URL` on this project.
+- Add production environment variables to both Vercel projects as listed below, then redeploy. Configure preview variables separately if previews need access to a backend.
+- Add the frontend production and preview origins to backend `FRONTEND_ORIGINS` as comma-separated exact origins. Avoid a broad origin regex in production.
+- Vercel functions have bounded execution time. Upload bytes go directly from the authenticated browser to Firebase Storage; the API then downloads and extracts the object synchronously. Keep document size reasonable and use a future external queue for longer workloads.
+
+### Required Vercel Environment Variables
+
+Set these on the **frontend Vercel project**:
+
+| Variable                                   | Value                                   |
+| ------------------------------------------ | --------------------------------------- |
+| `NEXT_PUBLIC_API_URL`                      | `/api/v1`                               |
+| `BACKEND_API_URL`                          | `https://<backend-project>.vercel.app`  |
+| `NEXT_PUBLIC_FIREBASE_API_KEY`             | Firebase Web App API key                |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`         | `<firebase-project-id>.firebaseapp.com` |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID`          | Firebase project ID                     |
+| `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`      | Firebase Storage bucket name            |
+| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase Web App sender ID              |
+| `NEXT_PUBLIC_FIREBASE_APP_ID`              | Firebase Web App ID                     |
+
+Set these on the **backend Vercel project**:
+
+| Variable             | Value                                                                                        |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| `ENVIRONMENT`        | `production`                                                                                 |
+| `DATABASE_URL`       | Managed PostgreSQL connection URL (TLS enabled; pooled URL where required)                   |
+| `AUTO_CREATE_SCHEMA` | `false`                                                                                      |
+| `DEMO_MODE`          | `false`                                                                                      |
+| `FRONTEND_ORIGINS`   | Exact frontend origin(s), e.g. `https://trace.example.com`                                   |
+| `SECRET_KEY`         | Random server-only secret (required only for explicit local/demo JWT auth; do not expose it) |
+3. Enable Firebase Storage. Add Storage rules that permit authenticated users to create only under `documents/{request.auth.uid}/...`, limit object size (25 MiB), and allow only the supported PDF, DOCX, TXT, Markdown, and HTML content types. The backend reads objects through Firebase Admin.
+| `FIREBASE_PROJECT_ID`       | Firebase project ID                                                                          |
+| `FIREBASE_STORAGE_BUCKET`   | Same bucket configured in the frontend                                                       |
+| `FIREBASE_STORAGE_PREFIX`   | `documents`                                                                                  |
+| `FIREBASE_CREDENTIALS_JSON` | Firebase Admin service-account JSON stored as a Vercel secret                                |
+| `LLM_PROVIDER`              | `openai`                                                                                     |
+| `OPENAI_BASE_URL`           | Provider's OpenAI-compatible API base, e.g. `https://api.openai.com/v1`                      |
+| `OPENAI_API_KEY`            | Provider API key (server-only Vercel secret)                                                 |
+| `OPENAI_MODEL`              | A model supported by that endpoint                                                           |
+| `OPENAI_TIMEOUT_SECONDS`    | `45`                                                                                         |
+| `OPENAI_MAX_TOKENS`         | `512`                                                                                        |
+| `NEO4J_URI`                 | Neo4j Bolt URI, e.g. `neo4j+s://<instance>.databases.neo4j.io`                               |
+| `NEO4J_USER`                | Neo4j user                                                                                   |
+| `NEO4J_PASSWORD`            | Neo4j password (Vercel secret)                                                               |
+| `NEO4J_DATABASE`            | Neo4j database name, usually `neo4j`                                                         |
+
+`REDIS_URL` is not required by the live upload flow. Taskiq jobs in this repository are placeholders and must not be used for live document processing. `OLLAMA_*` are local-development-only. Firebase Admin credentials, PostgreSQL credentials, Neo4j credentials, and LLM API keys are server-only and must never be prefixed with `NEXT_PUBLIC_`.
+
+### Firebase Setup
+
+1. Create/select a Firebase project and register a Web App; copy its six public configuration values to the frontend variables above.
+2. Enable Email/Password under Firebase Authentication providers.
+3. Enable Firebase Storage. Add Storage rules that permit authenticated users to create/read only `documents/{request.auth.uid}/...`, limit object size (25 MiB), and allow only the supported PDF, DOCX, TXT, Markdown, and HTML content types.
+4. Create a Firebase Admin service account and store its JSON only in backend `FIREBASE_CREDENTIALS_JSON`. Never place Admin credentials in the frontend project.
+5. Configure the Firebase Authentication authorized domains for the deployed Vercel domain. See [FIREBASE_SETUP.md](FIREBASE_SETUP.md) for Firebase Console details.
+
+### PostgreSQL Setup
+
+Provision managed PostgreSQL with the `vector` extension available, then set its TLS connection URL as backend `DATABASE_URL` (asyncpg URLs are normalized automatically). Run migrations from the backend project before production traffic:
+
+```bash
+cd backend
+alembic upgrade head
+```
+
+Schema auto-creation is disabled in production; `AUTO_CREATE_SCHEMA=true` is honored only for non-Vercel local development. Back up the database and test migrations against a staging database before upgrades.
+
+### Neo4j Setup
+
+Create a Neo4j Aura database or managed Neo4j instance and set `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, and `NEO4J_DATABASE` on the backend. TRACE keeps its workspace graph fallback if Neo4j is unavailable; graph write/read errors are logged and Neo4j credentials are never sent to the browser.
+
+### LLM Setup
+
+Configure `LLM_PROVIDER=openai`, `OPENAI_BASE_URL`, `OPENAI_API_KEY`, and `OPENAI_MODEL` in the backend. The endpoint can be any OpenAI-compatible provider; only change environment values to switch provider/model. If credentials are missing or the endpoint fails, Copilot returns its evidence-only response with verified stored citations. Do not use a `NEXT_PUBLIC_*` name for provider credentials.
+
+### Production Troubleshooting
+
+- `DATABASE_URL is not configured` or database-backed dashboard errors: confirm backend Vercel variables, TLS/allowlisting, and run `alembic upgrade head`.
+- Firebase auth unavailable: verify `FIREBASE_PROJECT_ID`, Admin JSON, Authentication provider, and authorized domains. Token failures return 401; missing Admin setup returns 503.
+- Storage upload denied: check Firebase Storage is enabled and rules allow the signed-in user's UID prefix and supported file types.
+- `404` or failed `/api/v1/*`: verify frontend `BACKEND_API_URL` points to the backend project origin (without `/api/v1`) and redeploy the frontend.
+- Browser CORS errors on direct API requests: add the exact frontend origin to backend `FRONTEND_ORIGINS`; do not use `*` in production.
+- Empty/offline Copilot: check backend `LLM_PROVIDER`, provider URL, key, and model. Missing/invalid credentials intentionally fall back to evidence-only answers.
+- Empty graph or graph fallback notice: verify Neo4j URI, credentials, database, network access, and that the configured database contains TRACE graph data.
+- Processing failure: inspect backend function logs and the document's `processing_status` and `metadata_json.error`; failed extraction is persisted as `FAILED`, not reported as ready.
 
 ---
 

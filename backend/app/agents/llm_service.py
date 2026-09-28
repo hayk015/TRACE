@@ -2,7 +2,7 @@
 
 Supports two provider backends selected by the LLM_PROVIDER environment variable:
 
-* ``ollama``  (default) – talks to a local or self-hosted Ollama runtime via its
+* ``ollama`` – talks to a local or self-hosted Ollama runtime via its
   native ``/api/chat`` endpoint.  No API key required.
 * ``openai``  – talks to any OpenAI-compatible REST API (Groq, Together AI,
   OpenRouter, OpenAI, …) via ``/chat/completions``.  Requires ``OPENAI_API_KEY``
@@ -31,6 +31,8 @@ class LLMService:
 
     def __init__(self) -> None:
         self._provider = settings.LLM_PROVIDER.lower().strip()
+        if self._provider not in {"openai", "ollama"}:
+            logger.warning("Unsupported LLM_PROVIDER %r; Copilot will report it as unavailable", self._provider)
 
         # ── Ollama ──────────────────────────────────────────────────────────
         self._ollama_base = settings.OLLAMA_BASE_URL.rstrip("/")
@@ -109,7 +111,9 @@ class LLMService:
         """Check connectivity and return a status dict understood by the copilot router."""
         if self._provider == "openai":
             return await self._check_health_openai()
-        return await self._check_health_ollama()
+        if self._provider == "ollama":
+            return await self._check_health_ollama()
+        return {"status": "not_configured", "error": f"Unsupported LLM_PROVIDER: {self._provider}"}
 
     async def _check_health_ollama(self) -> dict[str, Any]:
         try:
@@ -190,6 +194,10 @@ class LLMService:
         model: str | None = None,
     ) -> str:
         """Return a single chat completion string from the active provider."""
+        if self._provider not in {"openai", "ollama"}:
+            raise RuntimeError(f"Unsupported LLM_PROVIDER: {self._provider}")
+        if self._provider == "openai" and not self._oai_key.strip():
+            raise RuntimeError("OPENAI_API_KEY is not configured")
         if self._provider == "openai":
             return await self._complete_openai(messages, temperature, model)
         return await self._complete_ollama(messages, temperature, model)
@@ -251,12 +259,18 @@ class LLMService:
         model: str | None = None,
     ) -> AsyncIterator[str]:
         """Yield response tokens from the active provider."""
+        if self._provider not in {"openai", "ollama"}:
+            raise RuntimeError(f"Unsupported LLM_PROVIDER: {self._provider}")
+        if self._provider == "openai" and not self._oai_key.strip():
+            raise RuntimeError("OPENAI_API_KEY is not configured")
         if self._provider == "openai":
             async for token in self._stream_openai(messages, temperature, model):
                 yield token
-        else:
+        elif self._provider == "ollama":
             async for token in self._stream_ollama(messages, temperature, model):
                 yield token
+        else:
+            raise RuntimeError(f"Unsupported LLM_PROVIDER: {self._provider}")
 
     async def _stream_ollama(
         self,
