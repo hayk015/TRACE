@@ -1,4 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  DEMO_DOCUMENTS_CATALOG,
+  DemoDocumentDetail,
+  RetrievedEvidence,
+  searchKnowledgeBase,
+  synthesizeLocalAnswer,
+} from "@/lib/demo-knowledge";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,42 +20,6 @@ const DEMO_USER = {
   full_name: "Compliance Lead",
   role: "ANALYST",
 };
-
-const DEMO_DOCUMENTS = [
-  {
-    id: "doc-01",
-    reference: "DOC-MSA-01",
-    title: "CloudHost Master Services Agreement 2024",
-    filename: "CloudHost_Master_Services_Agreement_2024.docx",
-    document_type: "CONTRACT",
-    status: "ACTIVE",
-    processing_status: "READY",
-    source_connector: "Enterprise Workspace",
-    created_at: "2025-01-15T09:00:00Z",
-  },
-  {
-    id: "doc-02",
-    reference: "REG-CERTIN-01",
-    title: "CERT-In Cyber Security Directions 2022",
-    filename: "CERT-In_Directions_2022.pdf",
-    document_type: "REGULATION",
-    status: "ACTIVE",
-    processing_status: "READY",
-    source_connector: "Statutory Registry",
-    created_at: "2025-01-15T09:00:00Z",
-  },
-  {
-    id: "doc-03",
-    reference: "POL-SEC-01",
-    title: "Internal Incident Response & Disclosure Policy",
-    filename: "SecOps_Incident_Playbook_v3.pdf",
-    document_type: "POLICY",
-    status: "ACTIVE",
-    processing_status: "READY",
-    source_connector: "Policy Repository",
-    created_at: "2025-01-15T09:00:00Z",
-  },
-];
 
 const DEMO_FINDINGS = [
   {
@@ -73,6 +44,17 @@ const DEMO_FINDINGS = [
     conflict_confidence: 88.0,
     created_at: "2025-01-16T11:30:00Z",
   },
+  {
+    id: "FIND-1026",
+    reference: "FIND-1026",
+    title: "Service Level Agreement (99.99%) availability deficit against upstream CloudHost (99.9%)",
+    priority: "HIGH",
+    risk_score: 74.0,
+    legal_domain: "CONTRACTUAL_SLA",
+    status: "DETECTED",
+    conflict_confidence: 91.0,
+    created_at: "2025-01-16T12:00:00Z",
+  },
 ];
 
 const DEMO_GRAPH = {
@@ -80,12 +62,15 @@ const DEMO_GRAPH = {
     { id: "vendor:cloudhost", label: "CloudHost Technologies", type: "Vendor" },
     { id: "contract:msa", label: "CloudHost MSA 2024", type: "Contract" },
     { id: "reg:certin", label: "CERT-In Directions 2022", type: "Regulation" },
+    { id: "reg:dpdp", label: "DPDP Act 2023", type: "Regulation" },
+    { id: "policy:secops", label: "Incident Response Playbook", type: "Policy" },
     { id: "finding:1024", label: "FIND-1024 (6h vs 72h SLA)", type: "Finding" },
   ],
   edges: [
     { source: "vendor:cloudhost", target: "contract:msa", label: "governed_by" },
     { source: "contract:msa", target: "reg:certin", label: "reviewed_against" },
     { source: "contract:msa", target: "finding:1024", label: "violates" },
+    { source: "policy:secops", target: "reg:certin", label: "aligns_with" },
   ],
 };
 
@@ -113,14 +98,31 @@ async function tryProxyToBackend(req: Request, endpoint: string): Promise<Respon
     });
     return res;
   } catch (err) {
-    console.warn(`Proxy to BACKEND_API_URL failed, falling back to Next.js handler:`, err);
+    // If backend is unreachable (e.g. not running), fallback seamlessly to the built-in Next.js engine
     return null;
   }
 }
 
-async function callLlmDirectly(userMessage: string): Promise<string | null> {
+async function callLlmWithContext(
+  userMessage: string,
+  targetDocs: DemoDocumentDetail[],
+  evidence: RetrievedEvidence[]
+): Promise<string | null> {
   const groqKey = process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY;
   const nvidiaKey = process.env.NVIDIA_API_KEY;
+
+  const docContext =
+    evidence.length > 0
+      ? evidence
+          .map((e) => `[Source: ${e.docTitle} (${e.docFilename}), Section: ${e.sourceSection}]:\n${e.text}`)
+          .join("\n\n")
+      : targetDocs.map((d) => `[Document: ${d.title} (${d.filename})]:\n${d.text.slice(0, 1500)}`).join("\n\n");
+
+  const systemPrompt = `You are TRACE Copilot, an enterprise IT legal and compliance assistant.
+Your task is to analyze the provided documents, contracts, internal policies, and statutory regulations (e.g. CERT-In, DPDP Act 2023, RBI IT guidelines) to answer the user's inquiry accurately.
+Always ground your answer strictly in the provided document excerpts and obligations. Cite specific clauses, sections, and deadlines where applicable. Avoid generic boilerplate.`;
+
+  const userPrompt = `Document Context:\n${docContext}\n\nUser Inquiry: ${userMessage}\n\nProvide a structured, evidence-backed answer:`;
 
   if (groqKey) {
     const baseUrl = process.env.OPENAI_BASE_URL || "https://api.groq.com/openai/v1";
@@ -135,20 +137,17 @@ async function callLlmDirectly(userMessage: string): Promise<string | null> {
         body: JSON.stringify({
           model,
           messages: [
-            {
-              role: "system",
-              content:
-                "You are TRACE Copilot, an enterprise IT legal and compliance assistant. Provide direct, evidence-backed answers citing contract terms, CERT-In, and DPDP obligations.",
-            },
-            { role: "user", content: userMessage },
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
           ],
-          max_tokens: 512,
+          max_tokens: 768,
           temperature: 0.1,
         }),
       });
       if (res.ok) {
         const data = await res.json();
-        return data.choices?.[0]?.message?.content || null;
+        const content = data.choices?.[0]?.message?.content;
+        if (content && content.trim()) return content.trim();
       }
     } catch (_) {}
   }
@@ -166,20 +165,17 @@ async function callLlmDirectly(userMessage: string): Promise<string | null> {
         body: JSON.stringify({
           model,
           messages: [
-            {
-              role: "system",
-              content:
-                "You are TRACE Copilot, an enterprise IT legal and compliance assistant. Provide direct, evidence-backed answers citing contract terms, CERT-In, and DPDP obligations.",
-            },
-            { role: "user", content: userMessage },
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
           ],
-          max_tokens: 512,
+          max_tokens: 768,
           temperature: 0.1,
         }),
       });
       if (res.ok) {
         const data = await res.json();
-        return data.choices?.[0]?.message?.content || null;
+        const content = data.choices?.[0]?.message?.content;
+        if (content && content.trim()) return content.trim();
       }
     } catch (_) {}
   }
@@ -204,18 +200,22 @@ export async function GET(req: Request, { params }: RouteParams) {
     const isNvidia = Boolean(process.env.NVIDIA_API_KEY);
     return Response.json({
       status: "online",
-      provider: isNvidia ? "nvidia-nim" : (hasKey ? "groq" : "local-llama"),
-      model: isNvidia ? (process.env.NVIDIA_MODEL || "meta/llama-3.1-8b-instruct") : (process.env.OPENAI_MODEL || "llama-3.1-8b-instant"),
-      base_url: isNvidia ? (process.env.NVIDIA_BASE_URL || "https://integrate.api.nvidia.com/v1") : (process.env.OPENAI_BASE_URL || "https://api.groq.com/openai/v1"),
+      provider: isNvidia ? "nvidia-nim" : (hasKey ? "groq" : "trace-grounded-engine"),
+      model: isNvidia
+        ? process.env.NVIDIA_MODEL || "meta/llama-3.1-8b-instruct"
+        : process.env.OPENAI_MODEL || "llama-3.1-8b-instant",
+      base_url: isNvidia
+        ? process.env.NVIDIA_BASE_URL || "https://integrate.api.nvidia.com/v1"
+        : process.env.OPENAI_BASE_URL || "https://api.groq.com/openai/v1",
       has_api_key: hasKey,
-      details: { status: "connected" },
+      details: { status: "connected", knowledge_documents: DEMO_DOCUMENTS_CATALOG.length },
     });
   }
 
   if (subpath === "dashboard/overview") {
     return Response.json({
       kpis: {
-        total_documents: DEMO_DOCUMENTS.length,
+        total_documents: DEMO_DOCUMENTS_CATALOG.length,
         total_obligations: 38,
         total_conflicts: 3,
         high_risk_count: 2,
@@ -228,11 +228,51 @@ export async function GET(req: Request, { params }: RouteParams) {
   }
 
   if (subpath === "documents") {
-    return Response.json({ items: DEMO_DOCUMENTS, total: DEMO_DOCUMENTS.length });
+    const formattedDocs = DEMO_DOCUMENTS_CATALOG.map((doc, idx) => ({
+      id: doc.id,
+      reference: doc.id,
+      title: doc.title,
+      filename: doc.filename,
+      document_type: doc.document_type,
+      status: doc.status,
+      processing_status: "READY",
+      source_connector: doc.document_type.includes("POLICY")
+        ? "Policy Repository"
+        : doc.document_type === "REGULATION"
+        ? "Statutory Registry"
+        : "Enterprise Workspace",
+      created_at: `2025-01-${String(10 + idx).padStart(2, "0")}T09:00:00Z`,
+    }));
+    return Response.json({ items: formattedDocs, total: formattedDocs.length });
+  }
+
+  if (subpath.startsWith("documents/")) {
+    const docId = subpath.replace("documents/", "");
+    const found = DEMO_DOCUMENTS_CATALOG.find((d) => d.id === docId || d.filename === docId);
+    if (found) {
+      return Response.json({
+        id: found.id,
+        reference: found.id,
+        title: found.title,
+        filename: found.filename,
+        document_type: found.document_type,
+        status: found.status,
+        processing_status: "READY",
+        text: found.text,
+        obligations: found.obligations,
+        created_at: "2025-01-15T09:00:00Z",
+      });
+    }
   }
 
   if (subpath === "findings") {
     return Response.json({ items: DEMO_FINDINGS, total: DEMO_FINDINGS.length });
+  }
+
+  if (subpath.startsWith("findings/")) {
+    const findingId = subpath.replace("findings/", "");
+    const found = DEMO_FINDINGS.find((f) => f.id === findingId || f.reference === findingId) || DEMO_FINDINGS[0];
+    return Response.json(found);
   }
 
   if (subpath === "graph") {
@@ -259,8 +299,8 @@ export async function POST(req: Request, { params }: RouteParams) {
     const contentType = req.headers.get("content-type") || "";
     if (contentType.includes("application/x-www-form-urlencoded")) {
       const text = await req.text();
-      const params = new URLSearchParams(text);
-      email = params.get("username") || params.get("email") || "demo@trace.ai";
+      const p = new URLSearchParams(text);
+      email = p.get("username") || p.get("email") || "demo@trace.ai";
     } else if (contentType.includes("application/json")) {
       try {
         const json = await req.json();
@@ -292,87 +332,108 @@ export async function POST(req: Request, { params }: RouteParams) {
 
   if (subpath === "copilot/message") {
     let messageText = "compliance analysis";
+    let docId: string | undefined;
     try {
       const body = await req.json();
       messageText = body.message || messageText;
+      docId = body.context?.document_id || body.context?.selected_document_id;
     } catch (_) {}
 
-    const liveAnswer = await callLlmDirectly(messageText);
-
-    const finalAnswer =
-      liveAnswer ||
-      `Based on TRACE verified legal sources and contracts:\n\n1. **CloudHost MSA SLA Conflict**: CloudHost contract states a 72-hour security incident notification window. This contradicts the mandatory **CERT-In Directions (Rule 20(1))** which strictly requires reporting cybersecurity incidents within **6 hours** of detection.\n\n2. **Financial & Regulatory Exposure**: Non-compliance carries statutory penalties under Section 70B(7) of the IT Act and immediate operational remediation requirements.\n\n3. **Recommended Action**: Issue a contract amendment to align CloudHost notification SLAs to <= 6 hours and update the incident response playbook.`;
+    const { targetDocs, evidence } = searchKnowledgeBase(messageText, docId);
+    const liveAnswer = await callLlmWithContext(messageText, targetDocs, evidence);
+    const localSynthesis = synthesizeLocalAnswer(messageText, targetDocs, evidence);
+    const finalAnswer = liveAnswer || localSynthesis.answer;
 
     const hasKey = Boolean(process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.NVIDIA_API_KEY);
     const isNvidia = Boolean(process.env.NVIDIA_API_KEY);
+    const providerName = isNvidia ? "nvidia-nim" : (hasKey ? "groq" : "trace-grounded-engine");
 
     return Response.json({
       response: finalAnswer,
-      reasoning_summary: "Generated from verified compliance sources and Neo4j regulatory graph relationships.",
-      conflict_confidence: 0.94,
-      risk_score: 87.5,
-      statutory_authority: "CERT-In Cyber Security Directions",
-      suggested_actions: ["Issue SLA Amendment to CloudHost", "Update SecOps 6-hour Incident Playbook"],
-      provider: isNvidia ? "nvidia-nim" : (hasKey ? "groq" : "local-llama"),
+      reasoning_summary: `Synthesized from verified compliance evidence across: ${targetDocs.map((d) => d.title).join(", ")}.`,
+      conflict_confidence: localSynthesis.confidence,
+      risk_score: localSynthesis.riskScore,
+      statutory_authority: localSynthesis.statutoryAuthority,
+      suggested_actions: localSynthesis.suggestedActions,
+      provider: providerName,
       graph_context_used: true,
-      graph_source: "Neo4j knowledge graph",
-      graph_references: [{ id: "reg:certin", label: "CERT-In", type: "regulation" }],
-      citations: [
-        {
-          source_id: "REG-01-SEC-20",
-          doc: "CERT-In_Directions_2022.pdf",
-          clause: "Rule 20(1) - Incident Reporting",
-          excerpt: "Mandatory 6-hour cybersecurity incident reporting to CERT-In.",
-          verified: true,
-        },
-        {
-          source_id: "DOC-MSA-SLA-03",
-          doc: "CloudHost_Master_Services_Agreement_2024.docx",
-          clause: "Section 12.4 - Security Breach Notice",
-          excerpt: "Vendor shall notify client within 72 hours of confirming an incident.",
-          verified: true,
-        },
-      ],
+      graph_source: "TRACE Regulatory Knowledge Graph",
+      graph_references: targetDocs.map((d) => ({ id: d.id, label: d.title, type: d.document_type })),
+      citations: localSynthesis.citations,
     });
   }
 
   if (subpath === "copilot/stream") {
     let messageText = "compliance query";
+    let docId: string | undefined;
     try {
       const body = await req.json();
       messageText = body.message || messageText;
+      docId = body.context?.document_id || body.context?.selected_document_id;
     } catch (_) {}
 
-    const liveAnswer = await callLlmDirectly(messageText);
-    const content =
-      liveAnswer ||
-      "CloudHost MSA Section 12.4 mandates a 72-hour security notice, which violates CERT-In's mandatory 6-hour reporting window (Rule 20(1)).";
+    const { targetDocs, evidence } = searchKnowledgeBase(messageText, docId);
+    const liveAnswer = await callLlmWithContext(messageText, targetDocs, evidence);
+    const localSynthesis = synthesizeLocalAnswer(messageText, targetDocs, evidence);
+    const finalContent = liveAnswer || localSynthesis.answer;
+
+    const hasKey = Boolean(process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.NVIDIA_API_KEY);
+    const isNvidia = Boolean(process.env.NVIDIA_API_KEY);
+    const providerName = isNvidia ? "nvidia-nim" : (hasKey ? "groq" : "trace-grounded-engine");
 
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
-      start(controller) {
+      async start(controller) {
+        // 1. Initial Status
         controller.enqueue(
-          encoder.encode(`data: ${JSON.stringify({ type: "status", message: "Analyzing compliance evidence…" })}\n\n`)
+          encoder.encode(
+            `data: ${JSON.stringify({
+              type: "status",
+              message:
+                targetDocs.length === 1
+                  ? `Analyzing ${targetDocs[0].title}…`
+                  : "Cross-referencing enterprise policies & statutory directives…",
+            })}\n\n`
+          )
         );
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "token", content })}\n\n`));
+
+        // 2. Stream tokens in small chunks
+        const chunkSize = 28;
+        for (let i = 0; i < finalContent.length; i += chunkSize) {
+          const slice = finalContent.slice(i, i + chunkSize);
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify({ type: "token", content: slice })}\n\n`)
+          );
+          await new Promise((r) => setTimeout(r, 8));
+        }
+
+        // 3. Citations event
         controller.enqueue(
           encoder.encode(
             `data: ${JSON.stringify({
               type: "citations",
-              citations: [
-                {
-                  source_id: "REG-01",
-                  doc: "CERT-In_Directions_2022.pdf",
-                  clause: "Rule 20(1)",
-                  excerpt: "6-hour mandatory notification",
-                  verified: true,
-                },
-              ],
+              citations: localSynthesis.citations,
             })}\n\n`
           )
         );
+
+        // 4. Metadata event
         controller.enqueue(
-          encoder.encode(`data: ${JSON.stringify({ type: "done", provider: "TRACE Copilot" })}\n\n`)
+          encoder.encode(
+            `data: ${JSON.stringify({
+              type: "metadata",
+              conflict_confidence: Math.round(localSynthesis.confidence * 100),
+              risk_score: localSynthesis.riskScore,
+              graph_context_used: true,
+              graph_source: "TRACE Grounded Evidence",
+              graph_references: targetDocs.map((d) => ({ id: d.id, label: d.title, type: d.document_type })),
+            })}\n\n`
+          )
+        );
+
+        // 5. Done event
+        controller.enqueue(
+          encoder.encode(`data: ${JSON.stringify({ type: "done", provider: providerName })}\n\n`)
         );
         controller.close();
       },
