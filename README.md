@@ -1,5 +1,3 @@
-2. Create `backend/.env` from `backend/.env.example`. Set `DATABASE_URL` and Firebase Admin configuration. For local password-based demonstration only, set `DEMO_MODE=true`, a private `SECRET_KEY`, and `DEMO_LOGIN_PASSWORD`.
-3. Create `frontend/.env.local` from `frontend/.env.example`. Enter the Firebase Web App configuration from Firebase Console. For local development use `NEXT_PUBLIC_API_URL=/api/v1` and `BACKEND_API_URL=http://127.0.0.1:8000`. For password-based local demo only, set `NEXT_PUBLIC_DEMO_MODE=true` and backend `DEMO_MODE=true`, `SECRET_KEY`, and `DEMO_LOGIN_PASSWORD`.
 # TRACE — Traceable Reasoning & Compliance Engine
 
 <div align="center">
@@ -14,7 +12,7 @@
 **An enterprise legal, regulatory, contractual, and IT-compliance intelligence platform.**  
 Continuously retrieves organizational documents, normalizes obligations, detects cross-document conflicts & statutory gaps, computes explainable multi-factor risk, and provides evidence-backed conversational assistance with verifiable citations.
 
-[Key Features](#key-features) • [Architecture](#architecture) • [Quick Start](#quick-start) • [Live Demo Guide](#recommended-demonstration-walkthrough) • [API Reference](#api-reference) • [Deployment](#deployment-architecture)
+[Key Features](#key-features) • [Architecture](#architecture) • [Dataset & Ingestion](#dataset--document-requirements) • [Quick Start](#quick-start) • [Live Demo Guide](#recommended-demonstration-walkthrough) • [API Reference](#api-reference) • [Deployment](#deployment-architecture)
 
 </div>
 
@@ -159,6 +157,134 @@ Server-Sent Events (SSE) Stream / JSON Response with Verified Provenance Citatio
 | **Asynchronous Tasks** | Taskiq + Redis Broker                                                                                                  |
 | **AI / LLM**           | Configurable OpenAI-compatible endpoint; local Ollama is optional for development                                      |
 | **Authentication**     | Firebase Authentication ID tokens verified by Firebase Admin on FastAPI                                                |
+
+---
+
+## Dataset & Document Requirements
+
+TRACE is an **evidence-backed compliance, regulatory, and contract intelligence platform**. Unlike statistical ML systems that train weights on numeric CSV tables or labeled image sets, TRACE operates over **unstructured and semi-structured enterprise documents, statutory regulatory baselines, and organizational system metadata**.
+
+### 1. The Three Essential Document Layers
+
+To detect cross-document conflicts, assess risk, and generate verified reasoning chains, TRACE ingests documents across three operational layers:
+
+```text
+┌────────────────────────────────────────────────────────────────────────┐
+│ 1. STATUTORY & REGULATORY DIRECTIVES (External Ground Truth)           │
+│    • CERT-In Cyber Security Directions (6h incident reporting, logs)    │
+│    • Digital Personal Data Protection Act 2023 (DPDP Act)              │
+│    • IT Act 2000 & SPDI Rules 2011                                     │
+│    • Sectoral Rules: RBI IT Governance, SEBI Cyber Directives, GDPR   │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │ Cross-Referenced Against
+┌───────────────────────────────────▼────────────────────────────────────┐
+│ 2. INTERNAL CORPORATE GOVERNANCE POLICIES (Internal Operating Rules)    │
+│    • Information Security Policies (InfoSec v4.2 / ISO 27001)           │
+│    • Cyber Security Incident Response Plans & Escalation Playbooks     │
+│    • Data Retention, Archival & Disposal Policies (180-day logs)       │
+│    • Privacy & Access Control Policies                                 │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │ Cross-Referenced Against
+┌───────────────────────────────────▼────────────────────────────────────┐
+│ 3. COMMERCIAL, VENDOR & CUSTOMER CONTRACTS (External Commitments)      │
+│    • Master Service Agreements (MSAs) & Statements of Work (SOWs)      │
+│    • Cloud Infrastructure & SaaS Vendor Agreements (AWS, CloudHost)    │
+│    • Service Level Agreements (SLAs: 99.9% vendor vs 99.99% customer)  │
+│    • Data Processing Addenda (DPAs: Sub-processor clauses, EU/DPDP)    │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+#### Category A: Statutory & Regulatory Frameworks (External Ground Truth)
+- **Role**: Serves as non-derogable legal ground truth.
+- **Key Examples**:
+  - `CERT-In Cyber Security Directions 2022`: Section 5(1) (Mandatory 6-hour reporting for 20 types of cybersecurity incidents), Section 5(2) (180-day ICT system log retention within Indian jurisdiction).
+  - `DPDP Act 2023`: Section 8(6) (Breach notice to DPBI & Data Principals without unreasonable delay), Section 8(7) (Mandatory data erasure upon purpose fulfillment).
+  - `IT Act (SPDI Rules) 2011`: Rule 8 (Reasonable security practices & ISO/IEC 27001 alignment).
+  - *Extensible to*: EU GDPR (72h reporting, Art 33), RBI Master Directions, HIPAA, PCI-DSS.
+
+#### Category B: Corporate Governance & Security Policies (Internal Rules)
+- **Role**: Establishes organizational duties, operational SLAs, and internal escalation protocols.
+- **Key Examples**:
+  - `Incident Response Plan & Playbook`: Specifies internal triage windows (e.g. Tier-1 security anomaly must escalate to Incident Commander within 2 hours).
+  - `Data Retention, Archival & Disposal Policy`: Specifies rolling log archival timeframes and safe disposal rules.
+  - `Corporate Information Security Policy`: Encryption standards, access control, password rules, backup frequencies.
+
+#### Category C: Commercial Contracts & Vendor Agreements (External Commitments)
+- **Role**: Defines contractual obligations, uptime guarantees, support SLAs, and liability caps between the enterprise and third parties.
+- **Key Examples**:
+  - `Vendor / Cloud Infrastructure Agreements`: Third-party hosting terms (e.g., CloudHost Agreement with a 72-hour security incident notification clause).
+  - `Customer Master Service Agreements (MSAs)`: Enterprise B2B commitments.
+  - `Service Level Agreements (SLAs)`: Uptime commitments (e.g., 99.99% customer SLA vs 99.9% upstream vendor SLA).
+  - `Data Processing Addenda (DPAs)`: Customer PII handling, sub-processor approvals, cross-border transfer safeguards.
+
+---
+
+### 2. Organizational Profile & Asset Metadata
+
+In addition to text documents, TRACE incorporates structured enterprise context:
+- **Company Profile**: Entity name, jurisdiction (e.g., India, USA, EU), regulatory classification (e.g., *Significant Data Fiduciary*).
+- **Critical Production Systems**: System IDs mapped to documents and findings (e.g., `prod-db-cluster-01`, `auth-token-service`, `payments-webhook-receiver`, `staging-vpc-ap-south-1`).
+- **Data Categories Handled**: Financial records, customer PII, biometric hashes, telemetry logs.
+- **Jurisdictional Footprint**: Customer, vendor, and infrastructure regions (`AWS ap-south-1 Mumbai`, `AWS ap-south-2 Hyderabad`).
+
+---
+
+### 3. Supported File Types & Technical Ingestion Specifications
+
+| Attribute | Specification |
+| :--- | :--- |
+| **Supported Formats** | `.pdf` (Portable Document Format with page-aware text/OCR)<br>`.docx` (Microsoft Word paragraphs)<br>`.txt` (Plain UTF-8 text)<br>`.md` (Markdown files)<br>`.html` (Standard HTML markup) |
+| **Extraction Engine** | `PyMuPDF` (`fitz`) for PDFs, `python-docx` for Word documents, standard HTML parser for HTML |
+| **Page-Boundary Tracking** | Preserves `[Page X]` boundaries to guarantee auditable, clickable citations |
+| **Chunking Strategy** | Configurable character chunking (default: 1200 characters) preserving sentence integrity and page tags |
+| **Obligation Extraction** | Heuristic & NLP extraction scanning modal keywords (`shall`, `must`, `required`, `within`, `retain`, `notify`, `report`) parsing **Actor**, **Action**, **Object**, **Recipient**, **Trigger**, and **Deadline** (Hours / Days) |
+| **File Size Limit** | Recommended up to **25 MB** per document for synchronous API processing |
+
+---
+
+### 4. Built-in Benchmark Scenario (`CloudNova Technologies`)
+
+TRACE ships with a pre-seeded corporate benchmark dataset located in [`backend/data/seed/it_demo_scenario.py`](backend/data/seed/it_demo_scenario.py):
+
+- **Company Profile**: `CloudNova Technologies Pvt Ltd` (Enterprise FinTech SaaS provider subject to Indian and international regulations).
+- **12 Seeded Organizational Documents**:
+  1. `DOC-MSA-01`: Enterprise MSA — Apex Global Corp
+  2. `DOC-MSA-02`: FinTech Banking Services Agreement — BharatPay
+  3. `DOC-VENDOR-01`: Cloud Infrastructure Vendor Agreement — CloudHost Corp
+  4. `DOC-VENDOR-02`: Identity & Auth SaaS Agreement — AuthGuard Inc
+  5. `DOC-SLA-01`: High Availability Service Level Agreement (99.99%)
+  6. `DOC-DPA-01`: Customer Data Processing Addendum (EU GDPR & DPDP)
+  7. `DOC-POL-01`: Corporate Information Security Policy v4.2
+  8. `DOC-POL-02`: Enterprise Data Privacy & Protection Policy
+  9. `DOC-POL-03`: Data Retention, Archival & Disposal Policy
+  10. `DOC-POL-04`: Cyber Security Incident Response Plan & Playbook
+  11. `DOC-REG-01`: CERT-In Cyber Security Directions (April 28, 2022)
+  12. `DOC-REG-02`: Digital Personal Data Protection Act, 2023 (DPDP)
+- **Pre-computed Intentional Compliance Conflicts & Proof Bundles**:
+  - **FIND-1024 (CRITICAL)**: **Breach Notification Mismatch** — CloudHost Vendor Agreement allows 72 hours for notice, directly violating the mandatory CERT-In 6-hour statutory deadline and 2-hour internal triage policy.
+  - **FIND-1025 (HIGH)**: **Cross-Border Transfer Safeguards Gap** under DPDP Act 2023.
+  - **FIND-1026 (HIGH)**: **SLA Disparity** — 99.9% upstream vendor availability vs 99.99% customer promise.
+  - **FIND-1027 (MEDIUM)**: **180-Day Log Archival Gap** on staging VPC infrastructure.
+
+---
+
+### 5. How to Ingest Custom Datasets
+
+1. **Via the Web Interface**:
+   - Navigate to `http://localhost:3000/documents`.
+   - Drag and drop your contracts, security playbooks, or statutory directives (`.pdf`, `.docx`, `.txt`, `.md`).
+   - The platform parses text, segments chunks, extracts obligation candidates, and updates the knowledge graph.
+2. **Via REST API**:
+   - For local development / demo:
+     ```bash
+     curl -X POST "http://localhost:8000/api/v1/documents/upload" \
+       -H "Authorization: Bearer <token>" \
+       -F "file=@path/to/contract.pdf"
+     ```
+   - For production / Firebase: Upload directly to Firebase Storage bucket under `documents/{uid}/` and notify the backend via `POST /api/v1/documents/upload/storage`.
+3. **Via Custom Seed Data**:
+   - Place documents into [`backend/data/sample_documents/`](backend/data/sample_documents/).
+   - Add custom statutory sources into [`backend/app/legal/sources/`](backend/app/legal/sources/).
 
 ---
 
@@ -423,7 +549,6 @@ Set these on the **backend Vercel project**:
 | `DEMO_MODE`          | `false`                                                                                      |
 | `FRONTEND_ORIGINS`   | Exact frontend origin(s), e.g. `https://trace.example.com`                                   |
 | `SECRET_KEY`         | Random server-only secret (required only for explicit local/demo JWT auth; do not expose it) |
-3. Enable Firebase Storage. Add Storage rules that permit authenticated users to create only under `documents/{request.auth.uid}/...`, limit object size (25 MiB), and allow only the supported PDF, DOCX, TXT, Markdown, and HTML content types. The backend reads objects through Firebase Admin.
 | `FIREBASE_PROJECT_ID`       | Firebase project ID                                                                          |
 | `FIREBASE_STORAGE_BUCKET`   | Same bucket configured in the frontend                                                       |
 | `FIREBASE_STORAGE_PREFIX`   | `documents`                                                                                  |

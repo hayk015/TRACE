@@ -14,7 +14,8 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.config import settings
-from data.seed.it_demo_scenario import get_it_demo_documents, get_it_demo_proof_bundle
+from data.seed.it_demo_scenario import get_it_demo_documents, get_it_demo_proof_bundle, get_it_demo_document_details
+from app.ingestion import chunk_text
 
 NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "https://trace.local/demo-workspace")
 DEMO_FINDING_UUID = "11111111-2222-3333-4444-555555555555"
@@ -60,8 +61,36 @@ UPLOADED_DOCUMENTS: dict[str, dict[str, Any]] = {}
 UPLOADED_PROOFS: dict[str, dict[str, Any]] = {}
 UPLOADED_CHUNKS: dict[str, list[dict[str, Any]]] = {}
 UPLOADED_OBLIGATIONS: dict[str, list[dict[str, Any]]] = {}
+UPLOADED_TEXTS: dict[str, str] = {}
 ACTIVITY: list[dict[str, Any]] = []
 STATUS_OVERRIDES: dict[str, str] = {}
+
+
+def _init_demo_document_stores():
+    chunks_map: dict[str, list[dict[str, Any]]] = {}
+    obligations_map: dict[str, list[dict[str, Any]]] = {}
+    texts_map: dict[str, str] = {}
+    details = get_it_demo_document_details()
+    for doc in DEMO_DOCUMENTS:
+        doc_ref = doc.get("reference")
+        doc_id = doc["id"]
+        detail = details.get(doc_ref) or details.get(doc.get("filename"))
+        if detail:
+            text = detail.get("text", "")
+            chunks = chunk_text(text, max_chars=1000)
+            obligations = detail.get("obligations", [])
+            chunks_map[doc_id] = chunks
+            chunks_map[doc_ref] = chunks
+            obligations_map[doc_id] = obligations
+            obligations_map[doc_ref] = obligations
+            texts_map[doc_id] = text
+            texts_map[doc_ref] = text
+            if doc.get("filename"):
+                texts_map[doc["filename"]] = text
+    return chunks_map, obligations_map, texts_map
+
+
+DEMO_CHUNKS, DEMO_OBLIGATIONS, DEMO_TEXTS = _init_demo_document_stores()
 
 
 def _summary(reference: str, title: str, description: str, priority: str, confidence: float, risk: float,
@@ -183,7 +212,55 @@ def list_findings() -> list[dict[str, Any]]:
 
 
 def get_document(document_id: str) -> dict[str, Any] | None:
-    return next((copy.deepcopy(item) for item in list_documents() if item["id"] == document_id or item.get("reference") == document_id), None)
+    return next((copy.deepcopy(item) for item in list_documents() if item["id"] == document_id or item.get("reference") == document_id or item.get("filename") == document_id), None)
+
+
+def get_document_text(document_id: str) -> str | None:
+    """Retrieve full text of a document by ID, reference, or filename."""
+    if document_id in UPLOADED_TEXTS:
+        return UPLOADED_TEXTS[document_id]
+    if document_id in DEMO_TEXTS:
+        return DEMO_TEXTS[document_id]
+    doc = get_document(document_id)
+    if doc:
+        for candidate in (doc.get("id"), doc.get("reference"), doc.get("filename")):
+            if candidate and candidate in UPLOADED_TEXTS:
+                return UPLOADED_TEXTS[candidate]
+            if candidate and candidate in DEMO_TEXTS:
+                return DEMO_TEXTS[candidate]
+    return None
+
+
+def get_document_chunks(document_id: str) -> list[dict[str, Any]]:
+    """Retrieve indexed chunks for a document."""
+    if document_id in UPLOADED_CHUNKS:
+        return copy.deepcopy(UPLOADED_CHUNKS[document_id])
+    if document_id in DEMO_CHUNKS:
+        return copy.deepcopy(DEMO_CHUNKS[document_id])
+    doc = get_document(document_id)
+    if doc:
+        for candidate in (doc.get("id"), doc.get("reference"), doc.get("filename")):
+            if candidate and candidate in UPLOADED_CHUNKS:
+                return copy.deepcopy(UPLOADED_CHUNKS[candidate])
+            if candidate and candidate in DEMO_CHUNKS:
+                return copy.deepcopy(DEMO_CHUNKS[candidate])
+    return []
+
+
+def get_document_obligations(document_id: str) -> list[dict[str, Any]]:
+    """Retrieve normalized obligations for a document."""
+    if document_id in UPLOADED_OBLIGATIONS:
+        return copy.deepcopy(UPLOADED_OBLIGATIONS[document_id])
+    if document_id in DEMO_OBLIGATIONS:
+        return copy.deepcopy(DEMO_OBLIGATIONS[document_id])
+    doc = get_document(document_id)
+    if doc:
+        for candidate in (doc.get("id"), doc.get("reference"), doc.get("filename")):
+            if candidate and candidate in UPLOADED_OBLIGATIONS:
+                return copy.deepcopy(UPLOADED_OBLIGATIONS[candidate])
+            if candidate and candidate in DEMO_OBLIGATIONS:
+                return copy.deepcopy(DEMO_OBLIGATIONS[candidate])
+    return []
 
 
 def get_proof(finding_id: str) -> dict[str, Any] | None:
@@ -266,6 +343,9 @@ def finish_uploaded_document(
     }
     UPLOADED_CHUNKS[document_id] = copy.deepcopy(chunks or [])
     UPLOADED_OBLIGATIONS[document_id] = copy.deepcopy(obligations or [])
+    UPLOADED_TEXTS[document_id] = text
+    if doc.get("filename"):
+        UPLOADED_TEXTS[doc["filename"]] = text
     lower = f"{doc['filename']} {text}".lower()
     relevant = any(word in lower for word in ("incident", "breach", "security", "notify", "personal data", "retention", "six hours", "72 hours"))
     reference = f"FIND-{1028 + len(UPLOADED_PROOFS)}"
