@@ -78,8 +78,6 @@ class Settings(BaseSettings):
     def demo_mode_enabled(self) -> bool:
         return (
             self.DEMO_MODE
-            and self.ENVIRONMENT.lower() != "production"
-            and not os.getenv("VERCEL")
             and bool(self.SECRET_KEY)
             and bool(self.DEMO_LOGIN_PASSWORD)
         )

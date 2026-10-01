@@ -1,6 +1,12 @@
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app
+from app.firebase_service import is_firebase_available
+
+pytestmark = pytest.mark.skipif(
+    not is_firebase_available(),
+    reason="Firebase credentials not configured in environment"
+)
 
 client = TestClient(app)
 

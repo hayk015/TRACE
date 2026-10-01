@@ -32,6 +32,7 @@ async def standalone_client(monkeypatch, tmp_path) -> AsyncGenerator[AsyncClient
     monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
     monkeypatch.setattr(settings, "DEMO_MODE", True)
     monkeypatch.setattr(settings, "SECRET_KEY", "test-only-secret")
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "ollama")
     from app.api import auth as auth_api
     test_demo_user = auth_api.User(
         id=auth_api.UUID("00000000-0000-0000-0000-000000000001"),

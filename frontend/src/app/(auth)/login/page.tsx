@@ -19,15 +19,17 @@ function LoginForm() {
   const searchParams = useSearchParams()
   const redirectTo = searchParams.get('redirect') || '/dashboard'
 
+  const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
+
   const [tab, setTab] = useState<Tab>('login')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [showPassword, setShowPassword] = useState(false)
 
-  // Login fields
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  // Login fields — pre-filled in demo mode
+  const [email, setEmail] = useState(isDemo ? 'demo@trace.ai' : '')
+  const [password, setPassword] = useState(isDemo ? 'trace2026' : '')
 
   // Register fields
   const [fullName, setFullName] = useState('')
@@ -250,6 +252,14 @@ function LoginForm() {
               Create Account
             </button>
           </div>
+
+          {isDemo && (
+            <div className="mb-4 rounded-lg bg-primary/10 px-3.5 py-2.5 text-sm text-primary border border-primary/20">
+              <strong>Demo Mode</strong> — credentials are pre-filled. Just click <strong>Sign In</strong>.
+              <br />
+              <span className="text-xs text-muted-foreground">Email: demo@trace.ai &nbsp;|&nbsp; Password: trace2026</span>
+            </div>
+          )}
 
           {error && (
             <p className="mb-4 rounded-lg bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive border border-destructive/20">

@@ -28,7 +28,7 @@ def _provider_name() -> str:
         return "openai-compatible"
     if settings.OLLAMA_BASE_URL.startswith("https://"):
         return "ollama-cloud"
-    return "local-ollama"
+    return "local-llama"
 
 
 def _active_model() -> str:
@@ -330,10 +330,15 @@ async def _answer(message: ChatMessage) -> ChatResponse:
     confidence, risk, authority, actions = _metadata(findings)
     model_name = message.model or _active_model()
     try:
-        response = await llm_service.complete(
-            _prompt(message.message, evidence, rules, findings, graph),
-            model=message.model,
-        )
+        if message.model:
+            response = await llm_service.complete(
+                _prompt(message.message, evidence, rules, findings, graph),
+                model=message.model,
+            )
+        else:
+            response = await llm_service.complete(
+                _prompt(message.message, evidence, rules, findings, graph),
+            )
         return ChatResponse(
             response=response,
             reasoning_summary=(
@@ -431,10 +436,17 @@ async def copilot_stream(message: ChatMessage):
             return
         yield event({"type": "status", "message": f"Generating with {_provider_name()} model {model_name}…"})
         try:
-            async for token in llm_service.stream(
-                _prompt(message.message, evidence, rules, findings, graph),
-                model=message.model,
-            ):
+            stream_gen = (
+                llm_service.stream(
+                    _prompt(message.message, evidence, rules, findings, graph),
+                    model=message.model,
+                )
+                if message.model
+                else llm_service.stream(
+                    _prompt(message.message, evidence, rules, findings, graph),
+                )
+            )
+            async for token in stream_gen:
                 yield event({"type": "token", "content": token})
             yield event({
                 "type": "metadata",
