@@ -24,18 +24,29 @@ class Settings(BaseSettings):
     OLLAMA_TIMEOUT_SECONDS: float = 120.0
     OLLAMA_MAX_TOKENS: int = 96
 
-    # Local development can select Ollama; cloud deployments should select openai.
+    # LLM provider: "openai" | "nvidia" | "ollama"
+    # - openai: any OpenAI-compatible API (OpenAI, Groq free, Together, OpenRouter)
+    # - nvidia: NVIDIA NIM / Build API (free tier available)
+    # - ollama: local only — will NOT work on Vercel/serverless
     LLM_PROVIDER: str = "openai"
     # Used when LLM_PROVIDER=openai — set to your provider's base URL:
-    # Groq:       https://api.groq.com/openai/v1
-    # Together:   https://api.together.xyz/v1
-    # OpenAI:     https://api.openai.com/v1
-    # OpenRouter: https://openrouter.ai/api/v1
-    OPENAI_BASE_URL: str = "https://api.openai.com/v1"
+    # Groq (FREE): https://api.groq.com/openai/v1
+    # Together:    https://api.together.xyz/v1
+    # OpenAI:      https://api.openai.com/v1
+    # OpenRouter:  https://openrouter.ai/api/v1
+    OPENAI_BASE_URL: str = "https://api.groq.com/openai/v1"
     OPENAI_API_KEY: str = ""
-    OPENAI_MODEL: str = "gpt-4o-mini"
+    OPENAI_MODEL: str = "llama-3.1-8b-instant"
     OPENAI_TIMEOUT_SECONDS: float = 60.0
     OPENAI_MAX_TOKENS: int = 512
+
+    # NVIDIA NIM / Build API — uses the OpenAI-compatible gateway.
+    # Set LLM_PROVIDER=nvidia and provide your NVIDIA API key.
+    NVIDIA_API_KEY: str = ""
+    NVIDIA_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
+    NVIDIA_MODEL: str = "meta/llama-3.1-8b-instruct"
+    NVIDIA_TIMEOUT_SECONDS: float = 60.0
+    NVIDIA_MAX_TOKENS: int = 512
 
     DOCUMENT_WATCH_DIRS: str = "./data/sample_documents"
     LEGAL_SOURCE_DIRS: str = "./data/legal_sources"

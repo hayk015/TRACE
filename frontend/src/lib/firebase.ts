@@ -34,12 +34,26 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "your-app-id",
 };
 
-export const isFirebaseConfigured = Object.values(firebaseConfig).every(
-  (value) => value.trim().length > 0 && !/^(your-|replace-|placeholder)/i.test(value),
+// Detect whether Firebase has been properly configured (vs still showing placeholders).
+const PLACEHOLDER_RE = /^(your-|replace-|placeholder|__)/i;
+export const isFirebaseConfigured = Object.entries(firebaseConfig).every(
+  ([_key, value]) => {
+    const v = (value ?? "").trim();
+    return v.length > 0 && !PLACEHOLDER_RE.test(v);
+  },
 );
 
-// Initialize Firebase (Singleton)
-const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig, isFirebaseConfigured ? undefined : 'trace-unconfigured');
+// Initialize Firebase (Singleton) — only create the app if configured.
+let app: ReturnType<typeof initializeApp> | ReturnType<typeof getApp>;
+if (getApps().length > 0) {
+  app = getApp();
+} else if (isFirebaseConfigured) {
+  app = initializeApp(firebaseConfig);
+} else {
+  // Create a minimal stub app so imports don't crash, but guard all
+  // runtime calls behind the isFirebaseConfigured flag.
+  app = initializeApp(firebaseConfig, 'trace-unconfigured');
+}
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
@@ -59,6 +73,9 @@ export async function registerWithFirebase(
   fullName: string = "",
   role: string = "ANALYST"
 ) {
+  if (!isFirebaseConfigured) {
+    throw new Error("Firebase is not configured. Set the NEXT_PUBLIC_FIREBASE_* environment variables.");
+  }
   const credential = await createUserWithEmailAndPassword(auth, email, pass);
   const user = credential.user;
   const idToken = await user.getIdToken();
@@ -80,6 +97,9 @@ export async function registerWithFirebase(
  * Log in an existing user with Email & Password via Firebase Authentication.
  */
 export async function loginWithFirebase(email: string, pass: string) {
+  if (!isFirebaseConfigured) {
+    throw new Error("Firebase is not configured. Set the NEXT_PUBLIC_FIREBASE_* environment variables.");
+  }
   const credential = await signInWithEmailAndPassword(auth, email, pass);
   const user = credential.user;
   const idToken = await user.getIdToken();

@@ -1,15 +1,17 @@
 """LLM client used by TRACE Copilot.
 
-Supports two provider backends selected by the LLM_PROVIDER environment variable:
+Supports three provider backends selected by the LLM_PROVIDER environment variable:
 
 * ``ollama`` – talks to a local or self-hosted Ollama runtime via its
   native ``/api/chat`` endpoint.  No API key required.
 * ``openai``  – talks to any OpenAI-compatible REST API (Groq, Together AI,
   OpenRouter, OpenAI, …) via ``/chat/completions``.  Requires ``OPENAI_API_KEY``
   and ``OPENAI_BASE_URL`` to be set in the environment.
+* ``nvidia``  – talks to NVIDIA NIM / Build API via its OpenAI-compatible
+  gateway at ``https://integrate.api.nvidia.com/v1``.  Requires ``NVIDIA_API_KEY``.
 
 The public interface (``complete``, ``stream``, ``check_health``) is identical
-for both providers so the rest of the codebase is unaffected by the choice.
+for all providers so the rest of the codebase is unaffected by the choice.
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ class LLMService:
 
     def __init__(self) -> None:
         self._provider = settings.LLM_PROVIDER.lower().strip()
-        if self._provider not in {"openai", "ollama"}:
+        if self._provider not in {"openai", "ollama", "nvidia"}:
             logger.warning("Unsupported LLM_PROVIDER %r; Copilot will report it as unavailable", self._provider)
 
         # ── Ollama ──────────────────────────────────────────────────────────
@@ -45,16 +47,26 @@ class LLMService:
         self._oai_key = settings.OPENAI_API_KEY or ""
         self._oai_timeout = httpx.Timeout(settings.OPENAI_TIMEOUT_SECONDS)
 
+        # ── NVIDIA NIM ──────────────────────────────────────────────────────
+        self._nvidia_base = settings.NVIDIA_BASE_URL.rstrip("/")
+        self._nvidia_model = settings.NVIDIA_MODEL
+        self._nvidia_key = settings.NVIDIA_API_KEY or ""
+        self._nvidia_timeout = httpx.Timeout(settings.NVIDIA_TIMEOUT_SECONDS)
+
     # ── Property helpers ────────────────────────────────────────────────────
 
     @property
     def model(self) -> str:
         """Return the active model name for the configured provider."""
+        if self._provider == "nvidia":
+            return self._nvidia_model
         return self._oai_model if self._provider == "openai" else self._ollama_model
 
     @property
     def base_url(self) -> str:
         """Return the active base URL for the configured provider."""
+        if self._provider == "nvidia":
+            return self._nvidia_base
         return self._oai_base if self._provider == "openai" else self._ollama_base
 
     # ── Ollama internals ────────────────────────────────────────────────────
@@ -109,6 +121,8 @@ class LLMService:
 
     async def check_health(self) -> dict[str, Any]:
         """Check connectivity and return a status dict understood by the copilot router."""
+        if self._provider == "nvidia":
+            return await self._check_health_nvidia()
         if self._provider == "openai":
             return await self._check_health_openai()
         if self._provider == "ollama":
@@ -171,6 +185,27 @@ class LLMService:
                         "active_model": self._oai_model,
                         "available_models": models,
                     }
+                # /models may not be supported by all OpenAI-compatible APIs
+                # (e.g. Groq, Together, some proxies). Fall back to a lightweight
+                # completion probe so we don't falsely report "offline".
+                try:
+                    probe = await client.post(
+                        "/chat/completions",
+                        json={
+                            "model": self._oai_model,
+                            "messages": [{"role": "user", "content": "hi"}],
+                            "max_tokens": 1,
+                        },
+                    )
+                    if probe.status_code == 200:
+                        return {
+                            "status": "connected",
+                            "base_url": self._oai_base,
+                            "active_model": self._oai_model,
+                            "available_models": [self._oai_model],
+                        }
+                except Exception:
+                    pass
                 return {
                     "status": "error",
                     "base_url": self._oai_base,
@@ -185,6 +220,64 @@ class LLMService:
                 "error": str(exc),
             }
 
+    async def _check_health_nvidia(self) -> dict[str, Any]:
+        """Verify NVIDIA NIM connectivity via a lightweight completions probe."""
+        if not self._nvidia_key.strip():
+            return {
+                "status": "not_configured",
+                "base_url": self._nvidia_base,
+                "active_model": self._nvidia_model,
+                "available_models": [],
+                "error": "NVIDIA_API_KEY is not set",
+            }
+        try:
+            headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self._nvidia_key.strip()}"}
+            async with httpx.AsyncClient(
+                base_url=self._nvidia_base,
+                headers=headers,
+                timeout=httpx.Timeout(10.0),
+            ) as client:
+                # NVIDIA NIM supports /models listing
+                res = await client.get("/models")
+                if res.status_code == 200:
+                    data = res.json()
+                    models = [m.get("id") for m in data.get("data", [])]
+                    return {
+                        "status": "connected",
+                        "base_url": self._nvidia_base,
+                        "active_model": self._nvidia_model,
+                        "available_models": models,
+                    }
+                # Fallback: try a minimal completion to verify the key works
+                probe_res = await client.post(
+                    "/chat/completions",
+                    json={
+                        "model": self._nvidia_model,
+                        "messages": [{"role": "user", "content": "hi"}],
+                        "max_tokens": 1,
+                    },
+                )
+                if probe_res.status_code == 200:
+                    return {
+                        "status": "connected",
+                        "base_url": self._nvidia_base,
+                        "active_model": self._nvidia_model,
+                        "available_models": [self._nvidia_model],
+                    }
+                return {
+                    "status": "error",
+                    "base_url": self._nvidia_base,
+                    "active_model": self._nvidia_model,
+                    "error": f"HTTP {probe_res.status_code}: {probe_res.text[:200]}",
+                }
+        except Exception as exc:
+            return {
+                "status": "offline",
+                "base_url": self._nvidia_base,
+                "active_model": self._nvidia_model,
+                "error": str(exc),
+            }
+
     # ── complete() ──────────────────────────────────────────────────────────
 
     async def complete(
@@ -194,8 +287,12 @@ class LLMService:
         model: str | None = None,
     ) -> str:
         """Return a single chat completion string from the active provider."""
-        if self._provider not in {"openai", "ollama"}:
+        if self._provider not in {"openai", "ollama", "nvidia"}:
             raise RuntimeError(f"Unsupported LLM_PROVIDER: {self._provider}")
+        if self._provider == "nvidia":
+            if not self._nvidia_key.strip():
+                raise RuntimeError("NVIDIA_API_KEY is not configured")
+            return await self._complete_nvidia(messages, temperature, model)
         if self._provider == "openai" and not self._oai_key.strip():
             raise RuntimeError("OPENAI_API_KEY is not configured")
         if self._provider == "openai":
@@ -250,6 +347,37 @@ class LLMService:
             raise RuntimeError("OpenAI-compatible API returned an empty response")
         return content.strip()
 
+    async def _complete_nvidia(
+        self,
+        messages: list[dict[str, str]],
+        temperature: float,
+        model: str | None,
+    ) -> str:
+        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self._nvidia_key.strip()}"}
+        payload = {
+            "model": model or self._nvidia_model,
+            "messages": messages,
+            "stream": False,
+            "temperature": temperature,
+            "max_tokens": settings.NVIDIA_MAX_TOKENS,
+        }
+        async with httpx.AsyncClient(
+            base_url=self._nvidia_base,
+            headers=headers,
+            timeout=self._nvidia_timeout,
+        ) as client:
+            response = await client.post("/chat/completions", json=payload)
+            response.raise_for_status()
+            body = response.json()
+        content = (
+            body.get("choices", [{}])[0]
+            .get("message", {})
+            .get("content", "")
+        )
+        if not isinstance(content, str) or not content.strip():
+            raise RuntimeError("NVIDIA NIM API returned an empty response")
+        return content.strip()
+
     # ── stream() ────────────────────────────────────────────────────────────
 
     async def stream(
@@ -259,11 +387,16 @@ class LLMService:
         model: str | None = None,
     ) -> AsyncIterator[str]:
         """Yield response tokens from the active provider."""
-        if self._provider not in {"openai", "ollama"}:
+        if self._provider not in {"openai", "ollama", "nvidia"}:
             raise RuntimeError(f"Unsupported LLM_PROVIDER: {self._provider}")
-        if self._provider == "openai" and not self._oai_key.strip():
-            raise RuntimeError("OPENAI_API_KEY is not configured")
-        if self._provider == "openai":
+        if self._provider == "nvidia":
+            if not self._nvidia_key.strip():
+                raise RuntimeError("NVIDIA_API_KEY is not configured")
+            async for token in self._stream_nvidia(messages, temperature, model):
+                yield token
+        elif self._provider == "openai":
+            if not self._oai_key.strip():
+                raise RuntimeError("OPENAI_API_KEY is not configured")
             async for token in self._stream_openai(messages, temperature, model):
                 yield token
         elif self._provider == "ollama":
@@ -335,6 +468,51 @@ class LLMService:
                     content = delta.get("content", "")
                     if isinstance(content, str) and content:
                         yield content
+
+    async def _stream_nvidia(
+        self,
+        messages: list[dict[str, str]],
+        temperature: float,
+        model: str | None,
+    ) -> AsyncIterator[str]:
+        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self._nvidia_key.strip()}"}
+        payload = {
+            "model": model or self._nvidia_model,
+            "messages": messages,
+            "stream": True,
+            "temperature": temperature,
+            "max_tokens": settings.NVIDIA_MAX_TOKENS,
+        }
+        async with httpx.AsyncClient(
+            base_url=self._nvidia_base,
+            headers=headers,
+            timeout=self._nvidia_timeout,
+        ) as client:
+            async with client.stream(
+                "POST",
+                "/chat/completions",
+                json=payload,
+            ) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    data_str = line[len("data:"):].strip()
+                    if data_str == "[DONE]":
+                        break
+                    try:
+                        event = json.loads(data_str)
+                    except json.JSONDecodeError:
+                        logger.warning("Ignoring malformed NVIDIA stream event")
+                        continue
+                    delta = event.get("choices", [{}])[0].get("delta", {})
+                    content = delta.get("content", "")
+                    if isinstance(content, str) and content:
+                        yield content
+
+    def reload_settings(self) -> None:
+        """Re-read settings so runtime key/model changes take effect without a restart."""
+        self.__init__()
 
 
 llm_service = LLMService()

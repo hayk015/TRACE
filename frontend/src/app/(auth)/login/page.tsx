@@ -99,7 +99,22 @@ function LoginForm() {
       const errData = await res.json().catch(() => null)
       setError(errData?.detail || 'Incorrect email or password. Please try again.')
     } catch (err: any) {
-      setError(err?.message?.includes('TRACE backend') ? err.message : 'Unable to authenticate. Please verify your credentials and Firebase configuration.')
+      const code = err?.code || ''
+      if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+        setError('Incorrect email or password. Please try again.')
+      } else if (code === 'auth/too-many-requests') {
+        setError('Too many failed attempts. Please try again later.')
+      } else if (code === 'auth/network-request-failed') {
+        setError('Network error. Check your internet connection and try again.')
+      } else if (code === 'auth/invalid-email') {
+        setError('Invalid email address format.')
+      } else if (err?.message?.includes('TRACE backend')) {
+        setError(err.message)
+      } else if (err?.message?.includes('Firebase is not configured')) {
+        setError('Firebase Authentication is not configured. Set NEXT_PUBLIC_FIREBASE_* environment variables or enable demo mode.')
+      } else {
+        setError(err?.message || 'Unable to authenticate. Please verify your credentials and Firebase configuration.')
+      }
     } finally {
       setLoading(false)
     }
@@ -178,7 +193,20 @@ function LoginForm() {
       const detail = await res.json().catch(() => null)
       throw new Error(detail?.detail || 'Could not create account.')
     } catch (_) {
-      setError((_ as Error)?.message || 'Could not create account. Check your connection and Firebase settings.')
+      const code = (_ as any)?.code || ''
+      if (code === 'auth/email-already-in-use') {
+        setError('This email is already registered. Try signing in instead.')
+      } else if (code === 'auth/weak-password') {
+        setError('Password is too weak. Use at least 6 characters.')
+      } else if (code === 'auth/invalid-email') {
+        setError('Invalid email address format.')
+      } else if (code === 'auth/network-request-failed') {
+        setError('Network error. Check your internet connection and try again.')
+      } else if ((_ as Error)?.message?.includes('Firebase is not configured')) {
+        setError('Firebase Authentication is not configured. Set NEXT_PUBLIC_FIREBASE_* environment variables or enable demo mode.')
+      } else {
+        setError((_ as Error)?.message || 'Could not create account. Check your connection and Firebase settings.')
+      }
       setLoading(false)
       return
     }

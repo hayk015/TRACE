@@ -22,6 +22,8 @@ router = APIRouter()
 def _provider_name() -> str:
     """Return a user-facing label for the configured model provider."""
     provider = settings.LLM_PROVIDER.lower().strip()
+    if provider == "nvidia":
+        return "nvidia-nim"
     if provider == "openai":
         return "openai-compatible"
     if settings.OLLAMA_BASE_URL.startswith("https://"):
@@ -30,7 +32,10 @@ def _provider_name() -> str:
 
 
 def _active_model() -> str:
-    if settings.LLM_PROVIDER.lower().strip() == "openai":
+    provider = settings.LLM_PROVIDER.lower().strip()
+    if provider == "nvidia":
+        return settings.NVIDIA_MODEL
+    if provider == "openai":
         return settings.OPENAI_MODEL
     return settings.OLLAMA_MODEL
 
@@ -359,13 +364,22 @@ async def copilot_chat(message: ChatMessage):
 @router.get("/status")
 async def copilot_status():
     health = await llm_service.check_health()
-    is_openai = settings.LLM_PROVIDER.lower().strip() == "openai"
+    provider = settings.LLM_PROVIDER.lower().strip()
+    if provider == "nvidia":
+        base_url = settings.NVIDIA_BASE_URL
+        has_key = bool(settings.NVIDIA_API_KEY)
+    elif provider == "openai":
+        base_url = settings.OPENAI_BASE_URL
+        has_key = bool(settings.OPENAI_API_KEY)
+    else:
+        base_url = settings.OLLAMA_BASE_URL
+        has_key = bool(settings.OLLAMA_API_KEY)
     return {
         "status": "online" if health.get("status") == "connected" else "offline",
         "provider": _provider_name(),
         "model": _active_model(),
-        "base_url": settings.OPENAI_BASE_URL if is_openai else settings.OLLAMA_BASE_URL,
-        "has_api_key": bool(settings.OPENAI_API_KEY if is_openai else settings.OLLAMA_API_KEY),
+        "base_url": base_url,
+        "has_api_key": has_key,
         "details": health,
     }
 
@@ -376,6 +390,22 @@ async def copilot_models():
     return {
         "active_model": _active_model(),
         "models": health.get("available_models", []),
+    }
+
+
+@router.post("/reload")
+async def copilot_reload():
+    """Re-read environment settings so runtime key/model changes take effect."""
+    from app.config import Settings
+    import app.config as config_mod
+    config_mod.settings = Settings()
+    llm_service.reload_settings()
+    health = await llm_service.check_health()
+    return {
+        "status": "reloaded",
+        "provider": _provider_name(),
+        "model": _active_model(),
+        "llm_status": health.get("status"),
     }
 
 

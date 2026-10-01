@@ -72,7 +72,15 @@ app.add_middleware(
 @app.middleware("http")
 async def verify_production_api_auth(request: Request, call_next):
     path = request.url.path
-    public_paths = {"/api/v1/firebase/status", "/api/v1/firebase/auth/sync"}
+    public_paths = {
+        "/api/v1/firebase/status",
+        "/api/v1/firebase/auth/sync",
+        "/api/v1/copilot/status",
+        "/api/v1/copilot/models",
+        "/api/v1/auth/login",
+        "/api/v1/auth/register",
+        "/health",
+    }
     if (
         settings.demo_mode_enabled
         or not path.startswith("/api/v1/")
