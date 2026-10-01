@@ -2777,7 +2777,23 @@ document.addEventListener('DOMContentLoaded', () => {
       headers,
     });
     if (!response.ok) {
-      const detail = await response.text();
+      let detail = '';
+      try {
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const errData = await response.json();
+          detail = errData.detail || errData.message || JSON.stringify(errData);
+        } else {
+          const raw = await response.text();
+          if (response.status === 404 || raw.includes('page could not be found') || raw.includes('__next') || raw.includes('<!DOCTYPE') || raw.includes('notFound')) {
+            detail = 'Backend API endpoint not found (HTTP 404). In your Vercel frontend project settings, ensure BACKEND_API_URL is set to your deployed FastAPI backend URL (e.g. https://<backend-project>.vercel.app).';
+          } else {
+            detail = raw.slice(0, 250);
+          }
+        }
+      } catch (_) {
+        detail = `HTTP ${response.status} ${response.statusText}`;
+      }
       throw new Error(detail || `TRACE API request failed (${response.status})`);
     }
     return response.json();
@@ -2902,19 +2918,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const nameEl = document.getElementById('copilot-model-name');
     const tagEl = document.getElementById('copilot-engine-tag');
     if (!dot || !nameEl || !tagEl) return;
-    const provider = (statusData?.provider || 'ollama').toLowerCase();
-    const isOpenAI = provider === 'openai';
-    const defaultModel = isOpenAI ? 'llama-3.1-8b-instant' : 'llama3.1';
+    const provider = (statusData?.provider || '').toLowerCase();
+    const isNvidia = provider.includes('nvidia');
+    const isOpenAI = provider.includes('openai') || provider.includes('groq');
+    const defaultModel = isNvidia ? 'llama-3.1-8b-instruct' : (isOpenAI ? 'llama-3.1-8b-instant' : 'llama3.1');
     if (statusData && statusData.status === 'online') {
       dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
       nameEl.textContent = statusData.model || defaultModel;
       tagEl.className = 'text-[10px] px-1.5 py-0.5 rounded bg-secondary-container text-primary font-medium';
-      tagEl.textContent = isOpenAI ? 'Cloud LLM Online' : (statusData.has_api_key ? 'Ollama (Auth)' : 'Ollama Online');
+      tagEl.textContent = isNvidia ? 'NVIDIA NIM Online' : (isOpenAI ? 'Cloud LLM Online' : 'Ollama Online');
     } else {
-      dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-      nameEl.textContent = statusData?.model || defaultModel;
-      tagEl.className = 'text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium';
-      tagEl.textContent = isOpenAI ? 'Cloud LLM Standby' : 'Ollama Standby';
+      dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+      nameEl.textContent = statusData?.model || (statusData?.status === 'not_configured' ? 'Not Configured' : 'Offline');
+      tagEl.className = 'text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-medium';
+      tagEl.textContent = statusData?.provider ? `${statusData.provider} Offline` : 'Backend Offline';
     }
   }
 
@@ -2931,7 +2948,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (documents.status === 'fulfilled') renderDocuments(documents.value.items || []);
     if (findings.status === 'fulfilled') renderFindings(findings.value.items || []);
     if (graph.status === 'fulfilled') renderGraph(graph.value);
-    if (copilotStatus.status === 'fulfilled') updateCopilotStatus(copilotStatus.value);
+    if (copilotStatus.status === 'fulfilled') {
+      updateCopilotStatus(copilotStatus.value);
+    } else {
+      updateCopilotStatus({ status: 'offline' });
+    }
   }
 
   window.traceLogin = async function (email, password) {
