@@ -30,7 +30,7 @@ export function TraceWorkspaceFrame({
       } catch {
         // The backend verifies any fallback demo token independently.
       }
-      return process.env.NEXT_PUBLIC_DEMO_MODE === "true"
+      return process.env.NEXT_PUBLIC_DEMO_MODE !== "false"
         ? localStorage.getItem("trace_token")
         : null
     }

@@ -32,7 +32,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let unsubscribe: (() => void) | undefined
 
     const loadBackendDemoUser = async () => {
-      if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'true') {
+      if (process.env.NEXT_PUBLIC_DEMO_MODE === 'false') {
         if (active) setUser(null)
         return
       }

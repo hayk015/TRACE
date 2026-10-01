@@ -32,12 +32,12 @@ class ApiClient {
         const { auth, isFirebaseConfigured } = await import('@/lib/firebase')
         if (isFirebaseConfigured && auth.currentUser) {
           headers['Authorization'] = `Bearer ${await auth.currentUser.getIdToken()}`
-        } else if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+        } else if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'false') {
           const token = localStorage.getItem('trace_token')
           if (token) headers['Authorization'] = `Bearer ${token}`
         }
       } catch {
-        if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+        if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'false') {
           const token = localStorage.getItem('trace_token')
           if (token) headers['Authorization'] = `Bearer ${token}`
         }

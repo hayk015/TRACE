@@ -19,7 +19,7 @@ function LoginForm() {
   const searchParams = useSearchParams()
   const redirectTo = searchParams.get('redirect') || '/dashboard'
 
-  const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
+  const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE !== 'false'
 
   const [tab, setTab] = useState<Tab>('login')
   const [loading, setLoading] = useState(false)
@@ -27,7 +27,7 @@ function LoginForm() {
   const [success, setSuccess] = useState('')
   const [showPassword, setShowPassword] = useState(false)
 
-  // Login fields — pre-filled in demo mode
+  // Login fields — pre-filled with default demo credentials
   const [email, setEmail] = useState(isDemo ? 'demo@trace.ai' : '')
   const [password, setPassword] = useState(isDemo ? 'trace2026' : '')
 
@@ -68,7 +68,7 @@ function LoginForm() {
         return
       }
 
-      if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'true') {
+      if (process.env.NEXT_PUBLIC_DEMO_MODE === 'false') {
         throw new Error('Firebase Authentication is not configured for this deployment.')
       }
 
@@ -160,7 +160,7 @@ function LoginForm() {
         return
       }
 
-      if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'true') {
+      if (process.env.NEXT_PUBLIC_DEMO_MODE === 'false') {
         throw new Error('Firebase Authentication is not configured for this deployment.')
       }
 
@@ -255,9 +255,20 @@ function LoginForm() {
 
           {isDemo && (
             <div className="mb-4 rounded-lg bg-primary/10 px-3.5 py-2.5 text-sm text-primary border border-primary/20">
-              <strong>Demo Mode</strong> — credentials are pre-filled. Just click <strong>Sign In</strong>.
-              <br />
-              <span className="text-xs text-muted-foreground">Email: demo@trace.ai &nbsp;|&nbsp; Password: trace2026</span>
+              <div className="flex items-center justify-between">
+                <span><strong>Default Demo Account</strong></span>
+                <button
+                  type="button"
+                  onClick={() => { setEmail('demo@trace.ai'); setPassword('trace2026'); }}
+                  className="text-xs font-semibold text-primary underline hover:text-foreground transition-colors cursor-pointer"
+                >
+                  Auto-Fill
+                </button>
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                Email: <code className="bg-background px-1 py-0.5 rounded text-foreground font-mono">demo@trace.ai</code> &nbsp;|&nbsp; 
+                Password: <code className="bg-background px-1 py-0.5 rounded text-foreground font-mono">trace2026</code>
+              </div>
             </div>
           )}
 
