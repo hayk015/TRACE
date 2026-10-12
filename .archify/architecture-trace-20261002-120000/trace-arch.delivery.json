@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "2920cf82-cf6f-4ca2-9105-2c7eeb9d6351",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\ritwi\\Desktop\\Projects\\TRACE\\.archify\\architecture-trace-20261002-120000\\candidate.json",
+  "output": "C:\\Users\\ritwi\\Desktop\\Projects\\TRACE\\.archify\\architecture-trace-20261002-120000\\trace-arch.html",
+  "specification": {
+    "sha256": "34db28bf89dbf9eee289c2bbad7f60e647cabc887854e2e21f6bc2aeb7f5da2f",
+    "bytes": 2894
+  },
+  "artifact": {
+    "sha256": "fe9ecb533548f975973d62708e2e35b27f8d7a4cb1ac490a1eb0996871b07c73",
+    "bytes": 759975
+  }
+}

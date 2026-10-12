@@ -558,51 +558,138 @@ if (startSimulateBtn) {
 // Script from knowledge-graph
 // ==========================================
 (function initGraphCanvas() {
-  const svg = document.getElementById('knowledge-graph-svg');
+  const container = document.getElementById('knowledge-graph-svg');
+  if (!container) return;
+
   const btnZoomIn = document.getElementById('btn-zoom-in');
   const btnZoomOut = document.getElementById('btn-zoom-out');
   const btnFit = document.getElementById('btn-fit');
   const btnPhysics = document.getElementById('btn-physics');
 
-  let scale = 1;
-  let isPhysicsOn = true;
+  async function loadGraph() {
+    try {
+      const apiBase = new URLSearchParams(window.location.search).get('api') || '/api/v1';
+      const response = await fetch(`${apiBase}/graph`);
+      const data = await response.json();
+      
+      container.innerHTML = '';
+      
+      const elements = [];
+      if (data.nodes) {
+        data.nodes.forEach(node => {
+          elements.push({
+            data: { id: node.id, label: node.label, type: node.type }
+          });
+        });
+      }
+      if (data.edges) {
+        data.edges.forEach(edge => {
+          elements.push({
+            data: { id: edge.id, source: edge.source, target: edge.target, label: edge.label }
+          });
+        });
+      }
+      
+      const cy = cytoscape({
+        container: container,
+        elements: elements,
+        style: [
+          {
+            selector: 'node',
+            style: {
+              'background-color': '#64748b',
+              'label': 'data(label)',
+              'color': '#fff',
+              'text-valign': 'center',
+              'text-halign': 'center',
+              'font-size': '10px',
+              'width': '60px',
+              'height': '60px',
+              'text-wrap': 'wrap',
+              'text-max-width': '50px'
+            }
+          },
+          {
+            selector: 'node[type="document"]',
+            style: { 'background-color': '#2563eb' }
+          },
+          {
+            selector: 'node[type="regulation"]',
+            style: { 'background-color': '#8b5cf6' }
+          },
+          {
+            selector: 'node[type="obligation"]',
+            style: { 'background-color': '#10b981' }
+          },
+          {
+            selector: 'node[type="finding"]',
+            style: { 'background-color': '#f43f5e' }
+          },
+          {
+            selector: 'edge',
+            style: {
+              'width': 2,
+              'line-color': '#9CA3AF',
+              'target-arrow-color': '#9CA3AF',
+              'target-arrow-shape': 'triangle',
+              'curve-style': 'bezier',
+              'label': 'data(label)',
+              'font-size': '8px',
+              'text-rotation': 'autorotate',
+              'text-margin-y': -10
+            }
+          }
+        ],
+        layout: {
+          name: 'cose',
+          padding: 30,
+          nodeRepulsion: 400000,
+          idealEdgeLength: 100,
+          edgeElasticity: 100,
+          nestingFactor: 5,
+          gravity: 250,
+          numIter: 1000,
+          initialTemp: 200,
+          coolingFactor: 0.95,
+          minTemp: 1.0
+        }
+      });
+      
+      btnZoomIn?.addEventListener('click', () => {
+        cy.zoom(cy.zoom() + 0.15);
+      });
 
-  btnZoomIn?.addEventListener('click', () => {
-    scale = Math.min(scale + 0.15, 2.2);
-    if (svg) {
-      svg.style.transform = `scale(${scale})`;
-      svg.style.transformOrigin = 'center center';
-      svg.style.transition = 'transform 0.2s ease-out';
-    }
-  });
+      btnZoomOut?.addEventListener('click', () => {
+        cy.zoom(cy.zoom() - 0.15);
+      });
 
-  btnZoomOut?.addEventListener('click', () => {
-    scale = Math.max(scale - 0.15, 0.6);
-    if (svg) {
-      svg.style.transform = `scale(${scale})`;
-      svg.style.transformOrigin = 'center center';
-      svg.style.transition = 'transform 0.2s ease-out';
-    }
-  });
+      btnFit?.addEventListener('click', () => {
+        cy.fit();
+      });
 
-  btnFit?.addEventListener('click', () => {
-    scale = 1;
-    if (svg) {
-      svg.style.transform = 'scale(1)';
-      svg.style.transition = 'transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)';
+      let isPhysicsOn = true;
+      btnPhysics?.addEventListener('click', () => {
+        isPhysicsOn = !isPhysicsOn;
+        if (isPhysicsOn) {
+          btnPhysics.classList.add('bg-secondary-container', 'text-primary');
+          btnPhysics.classList.remove('bg-surface-container', 'text-on-surface-variant');
+          cy.layout({ name: 'cose' }).run();
+        } else {
+          btnPhysics.classList.remove('bg-secondary-container', 'text-primary');
+          btnPhysics.classList.add('bg-surface-container', 'text-on-surface-variant');
+        }
+      });
+    } catch (err) {
+      console.error('Failed to load knowledge graph', err);
     }
-  });
+  }
 
-  btnPhysics?.addEventListener('click', () => {
-    isPhysicsOn = !isPhysicsOn;
-    if (isPhysicsOn) {
-      btnPhysics.classList.add('bg-secondary-container', 'text-primary');
-      btnPhysics.classList.remove('bg-surface-container', 'text-on-surface-variant');
-    } else {
-      btnPhysics.classList.remove('bg-secondary-container', 'text-primary');
-      btnPhysics.classList.add('bg-surface-container', 'text-on-surface-variant');
-    }
-  });
+  // Ensure Cytoscape is loaded
+  if (typeof cytoscape !== 'undefined') {
+    loadGraph();
+  } else {
+    window.addEventListener('load', loadGraph);
+  }
 })();
 
 // ==========================================
@@ -2869,7 +2956,23 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderGraph(graph) {
     const panel = ensurePanel('section-knowledge-graph', 'trace-live-graph-panel');
     if (!panel || !graph) return;
-    panel.innerHTML = `<div class="flex flex-col gap-3"><div class="flex items-center justify-between gap-3"><div><div class="font-code-sm text-code-sm uppercase tracking-wider text-primary">Live relationship map</div><h2 class="font-title-lg text-title-lg text-on-surface font-semibold mt-1">Connected workspace graph</h2></div><span class="font-code-sm text-code-sm text-on-surface-variant">${graph.nodes?.length || 0} nodes · ${graph.edges?.length || 0} relationships</span></div><div class="flex flex-wrap gap-2">${(graph.nodes || []).slice(0, 12).map(node => `<span class="rounded-full bg-surface-container-low px-3 py-1 font-code-sm text-code-sm text-on-surface-variant">${escapeHtml(node.type)} · ${escapeHtml(node.label)}</span>`).join('')}</div></div>`;
+    const neo4j = graph.neo4j || { status: 'not_configured', connected: false };
+    const isConnected = neo4j.connected === true;
+    const connectionLabel = isConnected
+      ? 'Neo4j database connected'
+      : neo4j.status === 'not_configured'
+        ? 'Neo4j not configured'
+        : neo4j.status === 'error'
+          ? 'Neo4j graph error'
+          : 'Neo4j database disconnected';
+    const connectionClasses = isConnected
+      ? 'bg-primary-container/40 text-primary border-primary/20'
+      : 'bg-error-container/60 text-error border-error/20';
+    const connectionDot = isConnected ? 'bg-primary' : 'bg-error';
+    const connectionMessage = !isConnected && neo4j.message
+      ? `<p class="font-body-sm text-body-sm text-error">${escapeHtml(neo4j.message)} Showing the local workspace graph instead.</p>`
+      : '';
+    panel.innerHTML = `<div class="flex flex-col gap-3"><div class="flex flex-wrap items-center justify-between gap-3"><div><div class="font-code-sm text-code-sm uppercase tracking-wider text-primary">Live relationship map</div><h2 class="font-title-lg text-title-lg text-on-surface font-semibold mt-1">Connected workspace graph</h2></div><div class="flex flex-wrap items-center gap-3"><span class="font-code-sm text-code-sm text-on-surface-variant">${graph.nodes?.length || 0} nodes · ${graph.edges?.length || 0} relationships</span><span role="status" aria-label="${escapeHtml(connectionLabel)}" title="${escapeHtml(neo4j.message || connectionLabel)}" class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-code-sm text-code-sm ${connectionClasses}"><span class="h-2 w-2 rounded-full ${connectionDot}"></span>${escapeHtml(connectionLabel)}</span></div></div>${connectionMessage}<div class="flex flex-wrap gap-2">${(graph.nodes || []).slice(0, 12).map(node => `<span class="rounded-full bg-surface-container-low px-3 py-1 font-code-sm text-code-sm text-on-surface-variant">${escapeHtml(node.type)} · ${escapeHtml(node.label)}</span>`).join('')}</div></div>`;
   }
 
   function renderCopilotResponse(message, response, container) {
@@ -2947,7 +3050,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (overview.status === 'fulfilled') renderDashboard(overview.value);
     if (documents.status === 'fulfilled') renderDocuments(documents.value.items || []);
     if (findings.status === 'fulfilled') renderFindings(findings.value.items || []);
-    if (graph.status === 'fulfilled') renderGraph(graph.value);
+    if (graph.status === 'fulfilled') {
+      renderGraph(graph.value);
+    } else {
+      console.error('Failed to load TRACE knowledge graph status', graph.reason);
+      renderGraph({
+        nodes: [],
+        edges: [],
+        neo4j: {
+          status: 'error',
+          connected: false,
+          message: 'Could not check Neo4j or load the knowledge graph. Check that the backend is running.',
+        },
+      });
+    }
     if (copilotStatus.status === 'fulfilled') {
       updateCopilotStatus(copilotStatus.value);
     } else {
@@ -4162,4 +4278,3 @@ MERGE (t)-[:ASSIGNED_TO]->(o);
     }
   });
 });
-

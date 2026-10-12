@@ -17,11 +17,12 @@ from httpx import ASGITransport, AsyncClient
 from app import database
 from app.config import settings
 from app.database import get_db
-from app.demo_runtime import reset_runtime
+from app.demo_runtime import get_proof, reset_runtime
 from app.main import app
 
 documents_api = importlib.import_module("app.api.documents")
 copilot_api = importlib.import_module("app.api.copilot")
+graph_api = importlib.import_module("app.api.graph")
 
 
 @pytest_asyncio.fixture
@@ -33,6 +34,10 @@ async def standalone_client(monkeypatch, tmp_path) -> AsyncGenerator[AsyncClient
     monkeypatch.setattr(settings, "DEMO_MODE", True)
     monkeypatch.setattr(settings, "SECRET_KEY", "test-only-secret")
     monkeypatch.setattr(settings, "LLM_PROVIDER", "ollama")
+    monkeypatch.setattr(settings, "NEO4J_URI", "")
+    monkeypatch.setattr(settings, "NEO4J_USER", "")
+    monkeypatch.setattr(settings, "NEO4J_USERNAME", "")
+    monkeypatch.setattr(settings, "NEO4J_PASSWORD", "")
     from app.api import auth as auth_api
     test_demo_user = auth_api.User(
         id=auth_api.UUID("00000000-0000-0000-0000-000000000001"),
@@ -116,6 +121,58 @@ async def test_upload_rejects_unsupported_extension(standalone_client):
 
     assert response.status_code == 400
     assert "PDF" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_uploaded_document_proof_is_available_by_document_id(standalone_client):
+    response = await standalone_client.post(
+        "/api/v1/documents/upload",
+        files={
+            "file": (
+                "proof_lookup.txt",
+                b"The organization must notify the compliance officer within 6 hours.",
+                "text/plain",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    document = response.json()
+    proof = get_proof(document["id"])
+    assert proof is not None
+    assert proof["obligations"]
+
+
+@pytest.mark.asyncio
+async def test_graph_reports_neo4j_disconnected_state(standalone_client):
+    response = await standalone_client.get("/api/v1/graph")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["neo4j"]["status"] == "not_configured"
+    assert body["neo4j"]["connected"] is False
+    assert body["source"] == "TRACE workspace (Neo4j unavailable)"
+
+
+@pytest.mark.asyncio
+async def test_graph_handles_neo4j_connection_failure(standalone_client, monkeypatch):
+    async def unavailable_status():
+        return {
+            "status": "disconnected",
+            "connected": False,
+            "message": "Neo4j is unreachable. Check Aura availability and backend credentials.",
+            "error_type": "ServiceUnavailable",
+        }
+
+    monkeypatch.setattr(graph_api, "neo4j_connection_status", unavailable_status)
+    response = await standalone_client.get("/api/v1/graph")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["neo4j"]["status"] == "disconnected"
+    assert body["neo4j"]["connected"] is False
+    assert "credentials" in body["neo4j"]["message"]
+    assert body["source"] == "TRACE workspace (Neo4j unavailable)"
 
 
 @pytest.mark.asyncio
@@ -347,6 +404,20 @@ async def test_copilot_labels_local_model_failure_instead_of_fabricating(standal
     assert body["provider"] == "offline-evidence"
     assert "Offline evidence-only mode" in body["response"]
     assert body["citations"]
+
+
+@pytest.mark.asyncio
+async def test_copilot_status_reports_grounded_fallback_when_key_is_missing(standalone_client, monkeypatch):
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "openai")
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "")
+
+    response = await standalone_client.get("/api/v1/copilot/status")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "online"
+    assert body["provider"] == "trace-grounded-engine"
+    assert body["model"] == "TRACE grounded synthesis"
 
 
 @pytest.mark.asyncio

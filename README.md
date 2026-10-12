@@ -307,82 +307,111 @@ TRACE ships with a pre-seeded corporate benchmark dataset located in [`backend/d
 
 ### Option A: 1-Click Windows Launcher (Recommended)
 
-Simply execute `run.bat` in the root directory:
+Simply execute `run.bat` in the root directory (or double-click it in File Explorer):
 
 ```cmd
 run.bat
 ```
 
-This interactive launcher lets you:
-1. Start the complete platform (Backend on `:8000` + Frontend on `:3000`).
-2. Start the Backend API only.
-3. Start the Next.js Frontend only.
-4. Automatically install/update Python virtual environment and npm packages.
-5. Launch TRACE in your default browser.
+Or run non-interactively with a direct command:
+```cmd
+run.bat start
+```
+
+This launcher automatically:
+1. Verifies/creates the Python virtual environment and npm packages if missing.
+2. Creates `.env` and `.env.local` from templates if needed.
+3. Launches the Backend API on `http://127.0.0.1:8000` in its own window.
+4. Launches the Next.js Frontend on `http://localhost:3000` in its own window.
+5. Automatically opens TRACE in your default browser.
+
+Other available flags:
+- `run.bat backend` — Start Backend API only
+- `run.bat frontend` — Start Frontend only
+- `run.bat install` — Install/reinstall all dependencies
+- `run.bat test` — Run pytest and build validation
 
 ---
 
 ### Option B: PowerShell Automation
 
-```powershell
-.\scripts\start_services.ps1
+Run from the project root in either **Command Prompt** or **PowerShell**:
+
+```cmd
+powershell -ExecutionPolicy Bypass -File .\scripts\start_services.ps1
 ```
+
+> [!NOTE]
+> Using `-ExecutionPolicy Bypass` prevents Windows from blocking the script due to the default PowerShell execution policy. The script checks system prerequisites, launches both services in separate titled windows, waits for health checks to pass, and opens your browser to `http://localhost:3000`.
 
 ---
 
-### Option C: Manual Step-by-Step Setup
+### Option C: Manual Step-by-Step Setup (Windows CMD)
 
-#### 1. Backend Setup
+#### 1. Clone & Navigate
 
-```bash
-cd backend
-python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-# Linux/macOS
-source .venv/bin/activate
-
-pip install -e ".[dev]"
-cp .env.example .env
+```cmd
+git clone <repository-url>
+cd TRACE
 ```
 
-#### 2. Configure Copilot (Optional)
+#### 2. Backend Setup
 
-Production uses an OpenAI-compatible provider. Set `LLM_PROVIDER`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, and `OPENAI_API_KEY` on the backend. Missing credentials leave Copilot in evidence-only mode. To use Ollama locally, set `LLM_PROVIDER=ollama`, `OLLAMA_BASE_URL=http://127.0.0.1:11434`, and `OLLAMA_MODEL=llama3.1` in `backend/.env`, then run:
+```cmd
+cd backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e ".[dev]"
+copy .env.example .env
+```
 
-```bash
+> [!TIP]
+> After copying, edit `backend\.env` and set `DEMO_MODE=true` and `AUTO_CREATE_SCHEMA=true` to run locally without PostgreSQL or Firebase. The backend will use in-memory fallbacks.
+
+#### 3. Frontend Setup
+
+```cmd
+cd ..\frontend
+npm install
+copy .env.example .env.local
+```
+
+#### 4. Configure Copilot (Optional)
+
+Production uses an OpenAI-compatible provider. Set `LLM_PROVIDER`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, and `OPENAI_API_KEY` in `backend\.env`. Missing credentials leave Copilot in evidence-only mode. To use Ollama locally, set `LLM_PROVIDER=ollama` in `backend\.env`, then run:
+
+```cmd
 ollama pull llama3.1
 ollama serve
 ```
 
-#### 3. Database Initialization (Optional)
+#### 5. Database Initialization (Optional — skip for demo mode)
 
-```bash
-# Apply PostgreSQL schema using the existing Alembic migrations
+```cmd
 cd backend
+.venv\Scripts\activate
 alembic upgrade head
 
-# Setup & seed Neo4j graph
-python scripts/setup_neo4j.py
-python scripts/seed_neo4j_demo.py
+REM Setup & seed Neo4j graph (requires NEO4J_URI configured in .env)
+python scripts\setup_neo4j.py
+python scripts\seed_neo4j_demo.py
 ```
 
-#### 4. Frontend Setup
+#### 6. Start Application Services
 
-```bash
-cd frontend
-npm install
-```
+Open **two separate terminals** from the project root:
 
-#### 5. Start Application Services
+**Terminal 1 — Backend API:**
 
-```bash
-# Terminal 1: Backend API
+```cmd
 cd backend
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+.venv\Scripts\activate
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
 
-# Terminal 2: Next.js Frontend
+**Terminal 2 — Frontend:**
+
+```cmd
 cd frontend
 npm run dev
 ```
@@ -475,18 +504,19 @@ TRACE Copilot
 
 Run automated test suites across both backend and frontend:
 
-```bash
-# 1. Backend unit and integration tests
+```cmd
+REM 1. Backend unit and integration tests
 cd backend
+.venv\Scripts\activate
 pytest
 
-# 2. Frontend Next.js build validation
-cd ../frontend
+REM 2. Frontend Next.js build validation
+cd ..\frontend
 npm run build
 
-# 3. End-to-End system verification
+REM 3. End-to-End system verification
 cd ..
-python scripts/e2e_verify.py
+python scripts\e2e_verify.py
 ```
 
 ---
@@ -497,22 +527,40 @@ TRACE deploys as two Vercel projects from the existing monorepo. This does not u
 
 ### Local Setup
 
-1. Install Python 3.11+, Node.js 18+, PostgreSQL with `pgvector`, and (optionally) Neo4j Aura and Ollama.
-2. Create `backend/.env` from `backend/.env.example`. Set `DATABASE_URL`, a random `SECRET_KEY`, and Firebase Admin configuration. For local password-based demonstration only, set `DEMO_MODE=true` and set a private `DEMO_LOGIN_PASSWORD`.
-3. Create `frontend/.env.local` from `frontend/.env.example`. Enter the Firebase Web App configuration from Firebase Console. For local development use `NEXT_PUBLIC_API_URL=/api/v1` and leave `BACKEND_API_URL=http://127.0.0.1:8000`.
-4. Install dependencies and migrate PostgreSQL:
+1. Install Python 3.11+, Node.js 18+, and (optionally) PostgreSQL with `pgvector`, Neo4j Aura, and Ollama.
+2. Create `backend\.env` from `backend\.env.example`. For local demo mode, set `DEMO_MODE=true` and `AUTO_CREATE_SCHEMA=true` — no PostgreSQL or Firebase required. For production, set `DATABASE_URL`, a random `SECRET_KEY`, and Firebase Admin configuration.
+3. Create `frontend\.env.local` from `frontend\.env.example`. For local development use `NEXT_PUBLIC_API_URL=/api/v1` and leave `BACKEND_API_URL=http://127.0.0.1:8000`.
+4. Install dependencies:
 
-```powershell
+```cmd
 cd backend
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.venv\Scripts\activate
 pip install -e ".[dev]"
-alembic upgrade head
 cd ..\frontend
 npm install
 ```
 
-5. Run `uvicorn app.main:app --reload --host 127.0.0.1 --port 8000` from `backend`, then run `npm run dev` from `frontend`.
+5. (Optional — production only) Migrate PostgreSQL:
+
+```cmd
+cd backend
+.venv\Scripts\activate
+alembic upgrade head
+```
+
+6. Start services — run each in a separate terminal from the project root:
+
+```cmd
+REM Terminal 1: Backend
+cd backend
+.venv\Scripts\activate
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+REM Terminal 2: Frontend
+cd frontend
+npm run dev
+```
 
 ### Vercel Deployment
 
@@ -578,8 +626,9 @@ Set these on the **backend Vercel project**:
 
 Provision managed PostgreSQL with the `vector` extension available, then set its TLS connection URL as backend `DATABASE_URL` (asyncpg URLs are normalized automatically). Run migrations from the backend project before production traffic:
 
-```bash
+```cmd
 cd backend
+.venv\Scripts\activate
 alembic upgrade head
 ```
 

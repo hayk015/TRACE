@@ -27,21 +27,31 @@ router = APIRouter()
 def _provider_name() -> str:
     """Return a user-facing label for the configured model provider."""
     provider = settings.LLM_PROVIDER.lower().strip()
-    if provider == "nvidia":
+    if provider == "nvidia" and settings.NVIDIA_API_KEY.strip():
         return "nvidia-nim"
-    if provider == "openai":
+    if provider == "openai" and settings.OPENAI_API_KEY.strip():
         return "openai-compatible"
-    if settings.OLLAMA_BASE_URL.startswith("https://"):
+    if provider == "ollama" and settings.OLLAMA_BASE_URL.startswith("https://"):
         return "ollama-cloud"
+    if settings.demo_mode_enabled or not any(
+        key.strip() for key in (settings.OPENAI_API_KEY, settings.NVIDIA_API_KEY, settings.OLLAMA_API_KEY)
+    ):
+        return "trace-grounded-engine"
+    if provider == "ollama":
+        return "local-llama"
     return "local-llama"
 
 
 def _active_model() -> str:
     provider = settings.LLM_PROVIDER.lower().strip()
-    if provider == "nvidia":
+    if provider == "nvidia" and settings.NVIDIA_API_KEY.strip():
         return settings.NVIDIA_MODEL
-    if provider == "openai":
+    if provider == "openai" and settings.OPENAI_API_KEY.strip():
         return settings.OPENAI_MODEL
+    if settings.demo_mode_enabled or not any(
+        key.strip() for key in (settings.OPENAI_API_KEY, settings.NVIDIA_API_KEY, settings.OLLAMA_API_KEY)
+    ):
+        return "TRACE grounded synthesis"
     return settings.OLLAMA_MODEL
 
 
@@ -559,9 +569,13 @@ async def _answer(message: ChatMessage) -> ChatResponse:
         grounded_answer = synthesize_grounded_response(
             message.message, evidence, rules, findings, graph, graph_references, message.context
         )
+        response_text = (
+            "**Offline evidence-only mode:** The configured language model could not be reached, "
+            f"so TRACE synthesized this response from verified workspace evidence.\n\n{grounded_answer}"
+        )
         return ChatResponse(
-            response=grounded_answer,
-            reasoning_summary=f"Synthesized from {len(retrieved)} verified TRACE workspace records and knowledge graph evidence.",
+            response=response_text,
+            reasoning_summary=f"Offline evidence-only mode ({_provider_name()} request failed: {type(exc).__name__}). Synthesized from {len(retrieved)} verified TRACE workspace records and knowledge graph evidence.",
             conflict_confidence=confidence,
             risk_score=risk,
             authority=authority,
@@ -570,7 +584,7 @@ async def _answer(message: ChatMessage) -> ChatResponse:
             graph_context_used=bool(graph_references),
             graph_source=graph_source,
             graph_references=graph_references,
-            provider="grounded-synthesizer",
+            provider="offline-evidence",
         )
 
 
@@ -593,11 +607,19 @@ async def copilot_status():
     else:
         base_url = settings.OLLAMA_BASE_URL
         has_key = bool(settings.OLLAMA_API_KEY)
+
+    status = health.get("status")
+    is_grounded_mode = not has_key or settings.demo_mode_enabled
+    if status in {"connected", "not_configured"} or is_grounded_mode:
+        status_value = "online"
+    else:
+        status_value = "offline"
+
     return {
-        "status": "online" if health.get("status") == "connected" else "offline",
+        "status": status_value,
         "provider": _provider_name(),
         "model": _active_model(),
-        "base_url": base_url,
+        "base_url": base_url if has_key else "trace-grounded-engine",
         "has_api_key": has_key,
         "details": health,
     }
@@ -671,7 +693,11 @@ async def copilot_stream(message: ChatMessage):
             grounded_answer = synthesize_grounded_response(
                 message.message, evidence, rules, findings, graph, graph_references, message.context
             )
-            tokens = re.findall(r"\S+|\n|\s+", grounded_answer)
+            response_text = (
+                "**Offline evidence-only mode:** The configured language model could not be reached, "
+                f"so TRACE synthesized this response from verified workspace evidence.\n\n{grounded_answer}"
+            )
+            tokens = re.findall(r"\S+|\n|\s+", response_text)
             batch = ""
             for t in tokens:
                 batch += t
@@ -692,7 +718,7 @@ async def copilot_stream(message: ChatMessage):
                 "graph_references": [item.model_dump() for item in graph_references],
             })
             yield event({"type": "citations", "citations": [item.model_dump() for item in citations]})
-            yield event({"type": "done", "provider": "grounded-synthesizer"})
+            yield event({"type": "done", "provider": "offline-evidence"})
 
     return StreamingResponse(
         events(),

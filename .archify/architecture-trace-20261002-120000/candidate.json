@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "TRACE System Architecture",
+    "subtitle": "Traceable Reasoning & Compliance Engine",
+    "output": ".archify/architecture-trace-20261002-120000/trace-arch.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    { "id": "user", "type": "external", "label": "End User", "sublabel": "Compliance Officer / Legal", "pos": [40, 300], "size": [140, 60] },
+    { "id": "frontend", "type": "frontend", "label": "TRACE Frontend", "sublabel": "Next.js 15 / TS / Tailwind", "pos": [250, 300], "size": [180, 100] },
+    { "id": "backend", "type": "backend", "label": "FastAPI Backend", "sublabel": "Python 3.11 / Pydantic v2", "pos": [550, 300], "size": [180, 100] },
+    { "id": "postgres", "type": "database", "label": "PostgreSQL / pgvector", "sublabel": "Docs, Obligations, Findings", "pos": [850, 150], "size": [160, 60] },
+    { "id": "neo4j", "type": "database", "label": "Neo4j Graph", "sublabel": "Entities, Clauses, Laws", "pos": [850, 300], "size": [160, 60] },
+    { "id": "llm", "type": "cloud", "label": "AI Engine", "sublabel": "OpenAI-compatible / Ollama", "pos": [850, 450], "size": [160, 60] },
+    { "id": "firebase", "type": "security", "label": "Firebase", "sublabel": "Auth & Storage", "pos": [250, 100], "size": [140, 60] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Cloud Infrastructure", "wraps": ["postgres", "neo4j", "llm", "firebase"] },
+    { "kind": "security-group", "label": "Application Tier", "wraps": ["frontend", "backend"] }
+  ],
+  "connections": [
+    { "id": "user-to-frontend", "from": "user", "to": "frontend", "label": "HTTPS / React", "variant": "emphasis" },
+    { "id": "frontend-to-backend", "from": "frontend", "to": "backend", "label": "REST / SSE Stream" },
+    { "id": "frontend-to-firebase", "from": "frontend", "to": "firebase", "label": "Auth / File Upload", "variant": "security" },
+    { "id": "backend-to-firebase", "from": "backend", "to": "firebase", "label": "Admin SDK / Sync", "variant": "security" },
+    { "id": "backend-to-postgres", "from": "backend", "to": "postgres", "label": "Async SQL / Vector Search" },
+    { "id": "backend-to-neo4j", "from": "backend", "to": "neo4j", "label": "Bolt / Cypher Query" },
+    { "id": "backend-to-llm", "from": "backend", "to": "llm", "label": "Synthesis API", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Frontend", "items": ["Next.js 15 App Router", "React Flow & Cytoscape.js for Graph Vis", "Shadcn/UI Component Library"] },
+    { "dot": "emerald", "title": "Backend", "items": ["FastAPI with Async SQLAlchemy 2.x", "Taskiq Worker Pipeline", "Deterministic Conflict Detection"] },
+    { "dot": "rose", "title": "Data Layer", "items": ["pgvector for semantic retrieval", "Neo4j for relationship provenance", "Firebase for authenticated document storage"] }
+  ]
+}

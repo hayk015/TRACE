@@ -55,7 +55,7 @@ NODE_INDEXES = [
 async def setup_neo4j():
     """Create Neo4j schema with constraints and indexes."""
     uri = settings.NEO4J_URI
-    user = settings.NEO4J_USER
+    user = settings.neo4j_user
     password = settings.NEO4J_PASSWORD
 
     print("=" * 50)
@@ -129,7 +129,7 @@ async def setup_neo4j():
         print()
         print("Make sure Neo4j is running:")
         print(f"  URI:      {settings.NEO4J_URI}")
-        print(f"  User:     {settings.NEO4J_USER}")
+        print(f"  User:     {settings.neo4j_user}")
         print("  Password: configured in backend/.env")
         sys.exit(1)
 

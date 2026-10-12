@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     NEO4J_QUERY_URL: str = ""
     NEO4J_MCP_URL: str = ""
     NEO4J_USER: str = ""
+    NEO4J_USERNAME: str = ""
     NEO4J_PASSWORD: str = ""
     NEO4J_DATABASE: str = "neo4j"
     
@@ -73,6 +74,10 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @property
+    def neo4j_user(self) -> str:
+        return (self.NEO4J_USER or self.NEO4J_USERNAME or "").strip()
 
     @property
     def demo_mode_enabled(self) -> bool:

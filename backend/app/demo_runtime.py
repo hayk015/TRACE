@@ -269,8 +269,8 @@ def get_proof(finding_id: str) -> dict[str, Any] | None:
         proof["id"] = finding_id
         proof["status"] = STATUS_OVERRIDES.get("FIND-1024", proof["status"])
         return proof
-    for item in UPLOADED_PROOFS.values():
-        if finding_id in {item["summary"]["id"], item["summary"]["reference"]}:
+    for document_id, item in UPLOADED_PROOFS.items():
+        if finding_id in {document_id, item["summary"]["id"], item["summary"]["reference"]}:
             proof = copy.deepcopy(item["proof"])
             proof["status"] = STATUS_OVERRIDES.get(item["summary"]["reference"], proof["status"])
             return proof

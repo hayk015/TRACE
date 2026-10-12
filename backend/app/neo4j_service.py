@@ -14,6 +14,7 @@ from typing import Any
 from neo4j import AsyncGraphDatabase
 
 from app.config import settings
+from app.demo_runtime import stable_id
 
 logger = logging.getLogger(__name__)
 _driver = None
@@ -21,9 +22,10 @@ _graph_unavailable_until = 0.0
 
 
 def neo4j_is_configured() -> bool:
+    username = (settings.NEO4J_USER or settings.NEO4J_USERNAME or "").strip()
     return bool(
         settings.NEO4J_URI
-        and settings.NEO4J_USER
+        and username
         and settings.NEO4J_PASSWORD
         and settings.NEO4J_PASSWORD not in {"password", "replace-with-your-aura-password"}
     )
@@ -34,13 +36,48 @@ def _get_driver():
     if not neo4j_is_configured():
         return None
     if _driver is None:
+        username = (settings.NEO4J_USER or settings.NEO4J_USERNAME or "").strip()
         _driver = AsyncGraphDatabase.driver(
             settings.NEO4J_URI,
-            auth=(settings.NEO4J_USER, settings.NEO4J_PASSWORD),
+            auth=(username, settings.NEO4J_PASSWORD),
             connection_timeout=5.0,
             connection_acquisition_timeout=5.0,
         )
     return _driver
+
+
+async def neo4j_connection_status() -> dict[str, Any]:
+    """Return a safe, user-facing connection state without exposing credentials."""
+    if not neo4j_is_configured():
+        return {
+            "status": "not_configured",
+            "connected": False,
+            "message": "Neo4j credentials are not configured on the backend.",
+        }
+
+    driver = _get_driver()
+    if driver is None:
+        return {
+            "status": "not_configured",
+            "connected": False,
+            "message": "Neo4j credentials are not configured on the backend.",
+        }
+
+    try:
+        await driver.verify_connectivity()
+        return {
+            "status": "connected",
+            "connected": True,
+            "message": "Neo4j database connected.",
+        }
+    except Exception as exc:
+        logger.warning("Neo4j Aura connectivity check failed", exc_info=True)
+        return {
+            "status": "disconnected",
+            "connected": False,
+            "message": "Neo4j is unreachable. Check Aura availability and backend credentials.",
+            "error_type": type(exc).__name__,
+        }
 
 
 def _node_type(labels: list[str]) -> str:
@@ -67,17 +104,17 @@ async def fetch_graph() -> dict[str, list[dict[str, Any]]] | None:
     RETURN
         collect(DISTINCT {
         id: coalesce(toString(n.id), elementId(n)),
-        label: coalesce(n.title, n.name, n.id, elementId(n)),
+        label: coalesce(n.title, n.name, n.action, n.id, elementId(n)),
         labels: labels(n),
         trace_type: n.trace_type,
-        details: coalesce(n.details, n.description, '')
+        details: coalesce(n.details, n.description, n.source_text, '')
       }) +
       collect(DISTINCT {
         id: coalesce(toString(m.id), elementId(m)),
-        label: coalesce(m.title, m.name, m.id, elementId(m)),
+        label: coalesce(m.title, m.name, m.action, m.id, elementId(m)),
         labels: labels(m),
         trace_type: m.trace_type,
-        details: coalesce(m.details, m.description, '')
+        details: coalesce(m.details, m.description, m.source_text, '')
       }) AS raw_nodes,
       collect(DISTINCT {
         id: elementId(r),
@@ -131,15 +168,22 @@ async def sync_uploaded_document(document: dict[str, Any], proof: dict[str, Any]
     if driver is None:
         return False
 
-
     summary = (proof or {}).get("summary") or {}
-    obligations = (proof or {}).get("obligations") or []
+    if not summary:
+        summary = proof or {}
+    obligations = [
+        {
+            **item,
+            "id": item.get("id") or stable_id(f"neo4j-obligation:{document['id']}:{index}"),
+        }
+        for index, item in enumerate((proof or {}).get("obligations") or [])
+    ]
     finding = {
-        "id": summary.get("reference"),
+        "id": summary.get("reference") or summary.get("id"),
         "title": summary.get("title"),
         "priority": summary.get("priority"),
         "risk_score": summary.get("risk_score"),
-    } if summary.get("reference") else None
+    } if summary.get("reference") or summary.get("id") else None
 
     query = """
     MERGE (d:Document {id: $document_id})

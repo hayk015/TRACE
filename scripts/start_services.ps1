@@ -1,5 +1,5 @@
 # TRACE Services Start Script
-# Run this from the project root: .\scripts\start_services.ps1
+# Run from project root: powershell -ExecutionPolicy Bypass -File .\scripts\start_services.ps1
 
 param(
     [switch]$BackendOnly,
@@ -11,6 +11,9 @@ $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $BackendDir = Join-Path $ProjectRoot "backend"
 $FrontendDir = Join-Path $ProjectRoot "frontend"
 $PostgresScript = Join-Path $PSScriptRoot "start_postgres.ps1"
+
+# Clear any conflicting PYTHONPATH from previous sessions
+Remove-Item env:PYTHONPATH -ErrorAction SilentlyContinue
 
 function Write-Header {
     param([string]$Message)
@@ -29,12 +32,20 @@ function Test-Service {
     )
     try {
         $tcp = New-Object System.Net.Sockets.TcpClient
-        $tcp.Connect($HostName, $Port)
-        $tcp.Close()
-        Write-Host "  [OK] $Name is running on port $Port" -ForegroundColor Green
-        return $true
+        $connect = $tcp.BeginConnect($HostName, $Port, $null, $null)
+        $success = $connect.AsyncWaitHandle.WaitOne(1500, $false)
+        if ($success) {
+            $tcp.EndConnect($connect)
+            $tcp.Close()
+            Write-Host "  [OK] $Name is running on port $Port" -ForegroundColor Green
+            return $true
+        } else {
+            $tcp.Close()
+            Write-Host "  [--] $Name is NOT running on port $Port" -ForegroundColor Yellow
+            return $false
+        }
     } catch {
-        Write-Host "  [!!] $Name is NOT running on port $Port" -ForegroundColor Red
+        Write-Host "  [--] $Name is NOT running on port $Port" -ForegroundColor Yellow
         return $false
     }
 }
@@ -44,29 +55,16 @@ Write-Header "Checking Prerequisites"
 
 $pgOk = Test-Service "PostgreSQL" "localhost" 5432
 if (-not $pgOk -and (Test-Path $PostgresScript)) {
-    Write-Host "  -> Starting TRACE's project-local PostgreSQL instance..." -ForegroundColor Yellow
     try {
         & $PostgresScript
         $pgOk = Test-Service "PostgreSQL" "localhost" 5432
     } catch {
-        Write-Host "  [!!] Project-local PostgreSQL could not start: $($_.Exception.Message)" -ForegroundColor Red
+        # Optional local postgres
     }
 }
 $redisOk = Test-Service "Redis" "localhost" 6379
 $ollamaOk = Test-Service "Ollama (Llama 3.1)" "localhost" 11434
-$ollamaCommand = Get-Command ollama -ErrorAction SilentlyContinue
-$ollamaExecutable = if ($ollamaCommand) { $ollamaCommand.Source } else {
-    @(
-        (Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"),
-        (Join-Path $env:ProgramFiles "Ollama\ollama.exe")
-    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
-}
-if (-not $ollamaOk -and $ollamaExecutable) {
-    Write-Host "  -> Starting Ollama..." -ForegroundColor Yellow
-    Start-Process -FilePath $ollamaExecutable -ArgumentList "serve" -WindowStyle Hidden
-    Start-Sleep -Seconds 2
-    $ollamaOk = Test-Service "Ollama (Llama 3.1)" "localhost" 11434
-}
+
 $neoEnvPath = Join-Path $BackendDir ".env"
 $neoEnvText = Get-Content $neoEnvPath -Raw -ErrorAction SilentlyContinue
 if ($neoEnvText -match '(?m)^NEO4J_URI\s*=\s*neo4j\+s://') {
@@ -77,28 +75,28 @@ if ($neoEnvText -match '(?m)^NEO4J_URI\s*=\s*neo4j\+s://') {
 }
 
 if (-not $pgOk) {
-    Write-Host "  -> Start PostgreSQL before running TRACE." -ForegroundColor Yellow
+    Write-Host ""
+    Write-Host "  [INFO] PostgreSQL is not running." -ForegroundColor DarkGray
+    Write-Host "  TRACE will operate in Standalone Demo Mode with built-in scenario proofs." -ForegroundColor Cyan
+    Write-Host ""
 }
 if (-not $redisOk) {
-    Write-Host "  -> Start Redis (or Memurai) before running TRACE." -ForegroundColor Yellow
-}
-if (-not $ollamaOk) {
-    Write-Host "  -> Start Ollama and make sure llama3.1 is installed: ollama pull llama3.1; ollama serve" -ForegroundColor Yellow
-}
-if (-not $neoOk) {
-    Write-Host "  -> Start Neo4j before running TRACE (optional for MVP)." -ForegroundColor Yellow
+    Write-Host "  [INFO] Redis is not running; Taskiq background worker will be skipped." -ForegroundColor DarkGray
 }
 
-if (-not $pgOk) {
-    Write-Host ""
-    Write-Host "  [NOTE] PostgreSQL is not active." -ForegroundColor Yellow
-    Write-Host "  TRACE may operate in Standalone Demo Mode with built-in scenario proofs." -ForegroundColor Cyan
-    Write-Host ""
+# Ensure env files exist
+$backendEnvFile = Join-Path $BackendDir ".env"
+$backendEnvExample = Join-Path $BackendDir ".env.example"
+if (-not (Test-Path $backendEnvFile) -and (Test-Path $backendEnvExample)) {
+    Copy-Item $backendEnvExample $backendEnvFile
+    Write-Host "  Created backend/.env from .env.example" -ForegroundColor Green
 }
-if (-not $redisOk) {
-    Write-Host ""
-    Write-Host "  [NOTE] Redis is not active; the background task worker will be skipped." -ForegroundColor Yellow
-    Write-Host ""
+
+$frontendEnvFile = Join-Path $FrontendDir ".env.local"
+$frontendEnvExample = Join-Path $FrontendDir ".env.example"
+if (-not (Test-Path $frontendEnvFile) -and (Test-Path $frontendEnvExample)) {
+    Copy-Item $frontendEnvExample $frontendEnvFile
+    Write-Host "  Created frontend/.env.local from .env.example" -ForegroundColor Green
 }
 
 # Start Backend API Server
@@ -106,38 +104,16 @@ if (-not $FrontendOnly -and -not $WorkerOnly) {
     Write-Header "Starting TRACE Backend API"
     $apiAlreadyRunning = Test-Service "TRACE Backend API" "127.0.0.1" 8000
     if ($apiAlreadyRunning) {
-        Write-Host "  Backend API is already running; skipping duplicate startup." -ForegroundColor Yellow
+        Write-Host "  Backend API is already running on port 8000; skipping." -ForegroundColor Yellow
     } else {
-        $backendEnv = Join-Path $BackendDir ".venv\Scripts\python.exe"
-        $runtimePython = Join-Path $env:USERPROFILE ".cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
-        $pythonExecutable = $backendEnv
-        $backendSitePackages = Join-Path $BackendDir ".venv\Lib\site-packages"
-        $venvConfig = Join-Path $BackendDir ".venv\pyvenv.cfg"
-        if (Test-Path $runtimePython) {
-            $pythonExecutable = $runtimePython
-        } elseif ((Test-Path $venvConfig) -and ((Get-Content $venvConfig -Raw) -match '(?m)^home\s*=\s*(.+)$')) {
-            $venvBasePython = Join-Path $Matches[1].Trim() "python.exe"
-            if (-not (Test-Path $venvBasePython)) {
-                $pythonExecutable = $runtimePython
-            }
-        }
-        if (-not (Test-Path $pythonExecutable) -and (Test-Path $runtimePython)) {
-            $pythonExecutable = $runtimePython
-        }
-        if (Test-Path $pythonExecutable) {
-            if ($pythonExecutable -eq $runtimePython -and (Test-Path $backendSitePackages)) {
-                $env:PYTHONPATH = $backendSitePackages
-            }
-            $backendLogDir = Join-Path $ProjectRoot ".local"
-            New-Item -ItemType Directory -Force -Path $backendLogDir | Out-Null
-            $backendStdout = Join-Path $backendLogDir "backend.out.log"
-            $backendStderr = Join-Path $backendLogDir "backend.err.log"
-            Start-Process -FilePath $pythonExecutable -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000" -WorkingDirectory $BackendDir -WindowStyle Normal -RedirectStandardOutput $backendStdout -RedirectStandardError $backendStderr
-            Write-Host "  Backend API started at http://localhost:8000" -ForegroundColor Green
-            Write-Host "  API Docs at http://localhost:8000/docs" -ForegroundColor Green
-            Write-Host "  Backend logs: $backendStdout" -ForegroundColor DarkGray
+        $backendVenv = Join-Path $BackendDir ".venv\Scripts\python.exe"
+        if (-not (Test-Path $backendVenv)) {
+            Write-Host "  [ERROR] Backend venv not found at $backendVenv" -ForegroundColor Red
+            Write-Host "  Run: cd backend; python -m venv .venv; .venv\Scripts\activate; pip install -e .[dev]" -ForegroundColor Red
         } else {
-            Write-Host "  Python venv not found. Run: cd backend && python -m venv .venv && .venv\Scripts\activate && pip install -e ." -ForegroundColor Red
+            $backendCmd = "title TRACE Backend API (:8000) && cd /d `"$BackendDir`" && call .venv\Scripts\activate.bat && python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
+            Start-Process -FilePath "cmd.exe" -ArgumentList "/k", $backendCmd -WorkingDirectory $BackendDir -WindowStyle Normal
+            Write-Host "  Backend API process launched in a separate window." -ForegroundColor Green
         }
     }
 }
@@ -146,35 +122,79 @@ if (-not $FrontendOnly -and -not $WorkerOnly) {
 if (-not $FrontendOnly -and -not $BackendOnly) {
     if ($redisOk) {
         Write-Header "Starting TRACE Task Worker"
-        $backendEnv = Join-Path $BackendDir ".venv\Scripts\python.exe"
-        if (Test-Path $backendEnv) {
-            Start-Process -FilePath $backendEnv -ArgumentList "-m", "taskiq", "worker", "app.workers.broker:broker" -WorkingDirectory $BackendDir -WindowStyle Normal
-            Write-Host "  Task worker started" -ForegroundColor Green
-        } else {
-            Write-Host "  Python venv not found." -ForegroundColor Red
+        $backendVenv = Join-Path $BackendDir ".venv\Scripts\python.exe"
+        if (Test-Path $backendVenv) {
+            $workerCmd = "title TRACE Task Worker && cd /d `"$BackendDir`" && call .venv\Scripts\activate.bat && python -m taskiq worker app.workers.broker:broker"
+            Start-Process -FilePath "cmd.exe" -ArgumentList "/k", $workerCmd -WorkingDirectory $BackendDir -WindowStyle Normal
+            Write-Host "  Task worker started in a separate window." -ForegroundColor Green
         }
-    } else {
-        Write-Host "  [SKIP] Skipping Taskiq worker (Redis not running)" -ForegroundColor Yellow
     }
 }
 
 # Start Frontend Dev Server
 if (-not $BackendOnly -and -not $WorkerOnly) {
     Write-Header "Starting TRACE Frontend"
-    $npmPath = (Get-Command npm -ErrorAction SilentlyContinue).Source
-    if ($npmPath) {
-        Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "npm run dev" -WorkingDirectory $FrontendDir -WindowStyle Normal
-        Write-Host "  Frontend started at http://localhost:3000" -ForegroundColor Green
+    $frontendAlreadyRunning = Test-Service "TRACE Frontend" "127.0.0.1" 3000
+    if ($frontendAlreadyRunning) {
+        Write-Host "  Frontend is already running on port 3000; skipping." -ForegroundColor Yellow
     } else {
-        Write-Host "  npm not found. Install Node.js 18.17+." -ForegroundColor Red
+        $nodeModules = Join-Path $FrontendDir "node_modules"
+        if (-not (Test-Path $nodeModules)) {
+            Write-Host "  node_modules not found. Running npm install..." -ForegroundColor Yellow
+            Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "cd /d `"$FrontendDir`" && npm install" -Wait
+        }
+        $frontendCmd = "title TRACE Frontend (:3000) && cd /d `"$FrontendDir`" && npm run dev"
+        Start-Process -FilePath "cmd.exe" -ArgumentList "/k", $frontendCmd -WorkingDirectory $FrontendDir -WindowStyle Normal
+        Write-Host "  Frontend dev server launched in a separate window." -ForegroundColor Green
     }
 }
 
-Write-Header "TRACE Services Started"
-Write-Host "  Dashboard:    http://localhost:3000" -ForegroundColor White
-Write-Host "  API:          http://localhost:8000" -ForegroundColor White
-Write-Host "  API Docs:     http://localhost:8000/docs" -ForegroundColor White
-Write-Host "  Neo4j:        configured through backend/.env" -ForegroundColor White
+# Wait for services to respond
+Write-Header "Verifying Service Availability"
+Write-Host "  Waiting for services to become ready..." -ForegroundColor Gray
+
+$backendReady = $false
+$frontendReady = $false
+
+for ($i = 1; $i -le 15; $i++) {
+    Start-Sleep -Seconds 1
+    if (-not $backendReady -and (-not $FrontendOnly)) {
+        try {
+            $resp = Invoke-RestMethod -Uri "http://127.0.0.1:8000/health" -TimeoutSec 1 -ErrorAction SilentlyContinue
+            if ($resp.status -eq "healthy") {
+                $backendReady = $true
+                Write-Host "  [OK] Backend API is ready: http://localhost:8000" -ForegroundColor Green
+            }
+        } catch {}
+    }
+    if (-not $frontendReady -and (-not $BackendOnly)) {
+        try {
+            $tcp = New-Object System.Net.Sockets.TcpClient
+            $conn = $tcp.BeginConnect("127.0.0.1", 3000, $null, $null)
+            if ($conn.AsyncWaitHandle.WaitOne(500, $false)) {
+                $tcp.EndConnect($conn)
+                $tcp.Close()
+                $frontendReady = $true
+                Write-Host "  [OK] Frontend is ready:    http://localhost:3000" -ForegroundColor Green
+            } else {
+                $tcp.Close()
+            }
+        } catch {}
+    }
+    if ($backendReady -and $frontendReady) { break }
+}
+
+Write-Header "TRACE Services Status"
+Write-Host "  Dashboard:     http://localhost:3000" -ForegroundColor White
+Write-Host "  API:           http://localhost:8000" -ForegroundColor White
+Write-Host "  API Docs:      http://localhost:8000/docs" -ForegroundColor White
+Write-Host "  Health Check:  http://localhost:8000/health" -ForegroundColor White
 Write-Host ""
-Write-Host "  Press Ctrl+C in each window to stop services." -ForegroundColor Yellow
+Write-Host "  Both services are running in their own windows." -ForegroundColor Gray
+Write-Host "  Close those windows or press Ctrl+C inside them to stop services." -ForegroundColor Yellow
 Write-Host ""
+
+# Open browser to dashboard
+if (-not $BackendOnly) {
+    Start-Process "http://localhost:3000"
+}

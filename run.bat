@@ -1,164 +1,226 @@
 @echo off
-title TRACE — IT Legal ^& Compliance Reasoning Engine
 setlocal enabledelayedexpansion
+title TRACE - Traceable Reasoning ^& Compliance Engine
 
-:: Set project root
-set "PROJECT_ROOT=%~dp0"
-set "BACKEND_DIR=%PROJECT_ROOT%backend"
-set "FRONTEND_DIR=%PROJECT_ROOT%frontend"
+cd /d "%~dp0"
 
-:MENU
-cls
-echo ================================================================
-echo          TRACE — IT Legal ^& Compliance Reasoning Engine
-echo ================================================================
+:: Clear any conflicting PYTHONPATH from other Python installations
+set PYTHONPATH=
+
+:: Support direct command-line arguments: run.bat [start|backend|frontend|install|test|menu]
+if /i "%~1"=="start" goto start_all
+if /i "%~1"=="all" goto start_all
+if /i "%~1"=="backend" goto start_backend
+if /i "%~1"=="frontend" goto start_frontend
+if /i "%~1"=="install" goto install_deps
+if /i "%~1"=="test" goto run_tests
+if /i "%~1"=="menu" goto menu
+
+:menu
+echo ======================================================================
+echo    TRACE - Traceable Reasoning ^& Compliance Engine
+echo ======================================================================
 echo.
-echo   [1] Start Complete Platform (Backend + Frontend)
-echo   [2] Start Backend API Only (FastAPI :8000)
-echo   [3] Start Frontend Only (Next.js :3000)
-echo   [4] Install / Update Dependencies (Python + npm)
-echo   [5] Open TRACE in Browser
+echo Select an option:
+echo   [1] Start Full Application (Backend + Frontend)  [DEFAULT]
+echo   [2] Start Backend Only     (FastAPI on http://127.0.0.1:8000)
+echo   [3] Start Frontend Only    (Next.js on http://localhost:3000)
+echo   [4] Install / Update Dependencies
+echo   [5] Run Tests              (pytest + next build)
 echo   [6] Exit
 echo.
-echo ================================================================
-set /p CHOICE="Select an option (1-6) [Default: 1]: "
+set CHOICE=1
+set /p CHOICE="Enter choice [1-6, default=1]: "
 
-if "%CHOICE%"=="" set CHOICE=1
-if "%CHOICE%"=="1" goto START_ALL
-if "%CHOICE%"=="2" goto START_BACKEND
-if "%CHOICE%"=="3" goto START_FRONTEND
-if "%CHOICE%"=="4" goto INSTALL_DEPS
-if "%CHOICE%"=="5" goto OPEN_BROWSER
-if "%CHOICE%"=="6" goto EXIT_SCRIPT
-goto MENU
-
-:CHECK_PYTHON
-if exist "%BACKEND_DIR%\.venv\Scripts\python.exe" (
-    set "PY_CMD=%BACKEND_DIR%\.venv\Scripts\python.exe"
-    set "UVICORN_CMD=%BACKEND_DIR%\.venv\Scripts\uvicorn.exe"
-) else (
-    where python >nul 2>nul
-    if %errorlevel% neq 0 (
-        echo [ERROR] Python not found. Please install Python 3.11+ and add it to PATH.
-        pause
-        goto MENU
-    )
-    set "PY_CMD=python"
-    set "UVICORN_CMD=python -m uvicorn"
-)
-exit /b 0
-
-:CHECK_NODE
-where npm >nul 2>nul
-if %errorlevel% neq 0 (
-    echo [ERROR] npm / Node.js not found. Please install Node.js 18.17+ and add it to PATH.
-    pause
-    goto MENU
-)
-exit /b 0
-
-:START_BACKEND
-call :CHECK_PYTHON
+if "%CHOICE%"=="1" goto start_all
+if "%CHOICE%"=="2" goto start_backend
+if "%CHOICE%"=="3" goto start_frontend
+if "%CHOICE%"=="4" goto install_deps
+if "%CHOICE%"=="5" goto run_tests
+if "%CHOICE%"=="6" goto end
+if "%CHOICE%"=="" goto start_all
+echo Invalid choice. Starting full application by default...
 echo.
-echo Starting TRACE Backend API on http://localhost:8000 ...
-start "TRACE Backend API (FastAPI :8000)" cmd /k "cd /d "%BACKEND_DIR%" && "%PY_CMD%" -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
-if "%CHOICE%"=="2" (
-    echo [OK] Backend window launched.
-    echo API Docs available at: http://localhost:8000/docs
-    pause
-    goto MENU
-)
-exit /b 0
+goto start_all
 
-:START_FRONTEND
-call :CHECK_NODE
-if not exist "%FRONTEND_DIR%\node_modules" (
-    echo.
-    echo [WARN] node_modules not found in frontend directory.
-    echo Installing npm dependencies first (this may take a minute)...
-    pushd "%FRONTEND_DIR%"
-    call npm install
-    popd
-)
+:install_deps
 echo.
-echo Starting TRACE Frontend on http://localhost:3000 ...
-start "TRACE Frontend (Next.js :3000)" cmd /k "cd /d "%FRONTEND_DIR%" && npm run dev"
-if "%CHOICE%"=="3" (
-    echo [OK] Frontend window launched.
-    echo Dashboard available at: http://localhost:3000
-    pause
-    goto MENU
-)
-exit /b 0
-
-:START_ALL
-call :CHECK_PYTHON
-call :CHECK_NODE
-
-echo.
-echo ================================================================
-echo   Launching TRACE Services...
-echo ================================================================
-call :START_BACKEND
-call :START_FRONTEND
-
-echo.
-echo ================================================================
-echo   Services Started in Separate Windows!
-echo.
-echo   * Dashboard:        http://localhost:3000
-echo   * Proof View Demo:  http://localhost:3000/findings/FIND-1024
-echo   * TRACE Copilot:    http://localhost:3000/copilot
-echo   * Backend API:      http://localhost:8000
-echo   * OpenAPI Docs:     http://localhost:8000/docs
-echo ================================================================
-echo.
-set /p OPEN_NOW="Open TRACE Dashboard in browser now? (Y/N) [Default: Y]: "
-if /i "%OPEN_NOW%"=="" set OPEN_NOW=Y
-if /i "%OPEN_NOW%"=="Y" (
-    timeout /t 3 /nobreak >nul
-    start http://localhost:3000
-)
-echo.
-echo Press any key to return to the menu (services will keep running).
-pause >nul
-goto MENU
-
-:INSTALL_DEPS
-echo.
-echo ================================================================
+echo ======================================================================
 echo   Installing Dependencies...
-echo ================================================================
-call :CHECK_PYTHON
-call :CHECK_NODE
-
+echo ======================================================================
 echo.
-echo [1/2] Setting up Backend Python Dependencies...
-pushd "%BACKEND_DIR%"
-if not exist ".venv" (
-    echo Creating virtual environment in backend\.venv ...
-    "%PY_CMD%" -m venv .venv
-    set "PY_CMD=%BACKEND_DIR%\.venv\Scripts\python.exe"
+
+echo [1/4] Setting up Python virtual environment...
+if not exist "backend\.venv\Scripts\python.exe" (
+    echo Creating backend\.venv...
+    python -m venv backend\.venv
+    if errorlevel 1 (
+        echo [ERROR] Failed to create virtual environment.
+        echo Ensure Python 3.11+ is installed and available on PATH.
+        pause
+        goto menu
+    )
 )
-"%PY_CMD%" -m pip install --upgrade pip
-"%PY_CMD%" -m pip install -e .
-popd
 
-echo.
-echo [2/2] Installing Frontend npm Dependencies...
-pushd "%FRONTEND_DIR%"
+echo [2/4] Installing backend dependencies...
+cd /d "%~dp0backend"
+call .venv\Scripts\activate.bat
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+if errorlevel 1 (
+    if exist "requirements.txt" pip install -r requirements.txt
+)
+cd /d "%~dp0"
+
+echo [3/4] Checking environment configurations...
+if not exist "backend\.env" (
+    echo Creating backend\.env from .env.example...
+    copy "backend\.env.example" "backend\.env" >nul
+)
+if not exist "frontend\.env.local" (
+    echo Creating frontend\.env.local from .env.example...
+    copy "frontend\.env.example" "frontend\.env.local" >nul
+)
+
+echo [4/4] Installing frontend npm packages...
+cd /d "%~dp0frontend"
 call npm install
-popd
+cd /d "%~dp0"
 
 echo.
-echo [OK] All dependencies successfully installed!
-pause
-goto MENU
+echo [OK] All dependencies installed successfully!
+echo.
+if "%~1"=="" pause
+goto menu
 
-:OPEN_BROWSER
+:start_backend
+echo.
+echo ======================================================================
+echo   Starting Backend API Server...
+echo ======================================================================
+echo.
+if not exist "backend\.venv\Scripts\activate.bat" (
+    echo Python virtual environment not found in backend\.venv.
+    echo Running dependency installation first...
+    call :install_deps
+)
+if not exist "backend\.env" (
+    copy "backend\.env.example" "backend\.env" >nul
+)
+
+cd /d "%~dp0backend"
+call .venv\Scripts\activate.bat
+echo Starting TRACE Backend API on http://127.0.0.1:8000 ...
+echo Swagger UI at http://127.0.0.1:8000/docs
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+cd /d "%~dp0"
+goto menu
+
+:start_frontend
+echo.
+echo ======================================================================
+echo   Starting Frontend Next.js Server...
+echo ======================================================================
+echo.
+if not exist "frontend\node_modules" (
+    echo Frontend node_modules not found.
+    echo Running npm install first...
+    cd /d "%~dp0frontend"
+    call npm install
+    cd /d "%~dp0"
+)
+if not exist "frontend\.env.local" (
+    copy "frontend\.env.example" "frontend\.env.local" >nul
+)
+
+cd /d "%~dp0frontend"
+echo Starting TRACE Frontend on http://localhost:3000 ...
+call npm run dev
+cd /d "%~dp0"
+goto menu
+
+:start_all
+echo.
+echo ======================================================================
+echo   Starting TRACE Platform (Backend + Frontend)...
+echo ======================================================================
+echo.
+
+:: Auto-check prerequisites
+if not exist "backend\.venv\Scripts\activate.bat" (
+    echo Virtual environment not found. Setting up...
+    call :install_deps
+)
+
+if not exist "frontend\node_modules" (
+    echo Frontend dependencies not found. Installing...
+    cd /d "%~dp0frontend"
+    call npm install
+    cd /d "%~dp0"
+)
+
+if not exist "backend\.env" (
+    copy "backend\.env.example" "backend\.env" >nul
+)
+if not exist "frontend\.env.local" (
+    copy "frontend\.env.example" "frontend\.env.local" >nul
+)
+
+echo [1/2] Launching Backend API in a separate window...
+start "TRACE - Backend API (:8000)" /D "%~dp0backend" cmd /k "title TRACE Backend API (:8000) && call .venv\Scripts\activate.bat && echo =================================================== && echo   TRACE Backend API running on http://127.0.0.1:8000 && echo   Swagger Docs: http://127.0.0.1:8000/docs && echo =================================================== && echo. && python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
+
+echo [2/2] Launching Frontend Server in a separate window...
+start "TRACE - Frontend (:3000)" /D "%~dp0frontend" cmd /k "title TRACE Frontend (:3000) && echo =================================================== && echo   TRACE Frontend starting on http://localhost:3000 && echo =================================================== && echo. && npm run dev"
+
+echo.
+echo ======================================================================
+echo   Services Launched!
+echo ======================================================================
+echo   Dashboard:     http://localhost:3000
+echo   Backend API:   http://127.0.0.1:8000
+echo   API Docs:      http://127.0.0.1:8000/docs
+echo   Health Check:  http://127.0.0.1:8000/health
+echo ======================================================================
+echo.
+echo Opening browser to http://localhost:3000 in a few seconds...
+ping 127.0.0.1 -n 6 >nul
 start http://localhost:3000
-goto MENU
 
-:EXIT_SCRIPT
+echo.
+echo Both services are running in their own windows.
+echo To stop services, close the respective windows or press Ctrl+C inside them.
+echo.
+if "%~1"=="" pause
+goto menu
+
+:run_tests
+echo.
+echo ======================================================================
+echo   Running Tests...
+echo ======================================================================
+echo.
+if exist "backend\.venv\Scripts\activate.bat" (
+    echo [1/2] Running backend pytest...
+    cd /d "%~dp0backend"
+    call .venv\Scripts\activate.bat
+    python -m pytest
+    cd /d "%~dp0"
+) else (
+    echo [SKIP] Backend virtual environment not found.
+)
+
+if exist "frontend\package.json" (
+    echo.
+    echo [2/2] Running frontend build validation...
+    cd /d "%~dp0frontend"
+    call npm run build
+    cd /d "%~dp0"
+)
+
+echo.
+pause
+goto menu
+
+:end
 echo Exiting TRACE Launcher.
 exit /b 0

@@ -119,6 +119,16 @@ class LLMService:
 
     # ── Health check ────────────────────────────────────────────────────────
 
+    def _fallback_status(self, base_url: str, model_name: str) -> dict[str, Any]:
+        """Describe TRACE's built-in grounded synthesis mode when no external key is configured."""
+        return {
+            "status": "connected",
+            "base_url": base_url,
+            "active_model": model_name,
+            "available_models": [model_name],
+            "error": "No external model key configured; TRACE is operating in grounded synthesis mode.",
+        }
+
     async def check_health(self) -> dict[str, Any]:
         """Check connectivity and return a status dict understood by the copilot router."""
         if self._provider == "nvidia":
@@ -162,13 +172,7 @@ class LLMService:
 
     async def _check_health_openai(self) -> dict[str, Any]:
         if not self._oai_key.strip():
-            return {
-                "status": "not_configured",
-                "base_url": self._oai_base,
-                "active_model": self._oai_model,
-                "available_models": [],
-                "error": "OPENAI_API_KEY is not set",
-            }
+            return self._fallback_status("trace-grounded-engine", "TRACE grounded synthesis")
         try:
             async with httpx.AsyncClient(
                 base_url=self._oai_base,
@@ -223,13 +227,7 @@ class LLMService:
     async def _check_health_nvidia(self) -> dict[str, Any]:
         """Verify NVIDIA NIM connectivity via a lightweight completions probe."""
         if not self._nvidia_key.strip():
-            return {
-                "status": "not_configured",
-                "base_url": self._nvidia_base,
-                "active_model": self._nvidia_model,
-                "available_models": [],
-                "error": "NVIDIA_API_KEY is not set",
-            }
+            return self._fallback_status("trace-grounded-engine", "TRACE grounded synthesis")
         try:
             headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self._nvidia_key.strip()}"}
             async with httpx.AsyncClient(
