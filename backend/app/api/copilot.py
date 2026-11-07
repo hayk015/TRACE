@@ -282,6 +282,17 @@ def _top_finding(findings: list[dict[str, Any]]) -> dict[str, Any] | None:
     return findings[0].get("finding") if findings and findings[0].get("finding") else None
 
 
+def _is_conversational(text: str) -> bool:
+    clean = re.sub(r"[^\w\s]", "", text.strip().lower())
+    common = {
+        "hi", "hello", "hey", "hiya", "howdy", "sup",
+        "good morning", "good afternoon", "good evening",
+        "who are you", "what can you do", "help", "how are you",
+        "what is trace", "thanks", "thank you", "what are you",
+    }
+    return clean in common
+
+
 def _prompt(
     message: str,
     evidence: list[dict[str, Any]],
@@ -289,6 +300,17 @@ def _prompt(
     findings: list[dict[str, Any]],
     graph: list[dict[str, Any]],
 ) -> list[dict[str, str]]:
+    if _is_conversational(message):
+        system = (
+            "You are TRACE Copilot, an enterprise IT legal, regulatory, and compliance assistant. "
+            "You are articulate, warm, and conversational like ChatGPT or Claude. "
+            "When the user greets you or asks who you are, introduce yourself naturally, "
+            "briefly explain what you can do (analyzing contracts, checking statutory compliance "
+            "like CERT-In and DPDP Act, and detecting risk gaps), and ask how you can help them today. "
+            "Do not analyze or dump specific documents unless the user asks a compliance question."
+        )
+        return [{"role": "system", "content": system}, {"role": "user", "content": message}]
+
     def format_records(records: list[dict[str, Any]], limit: int, max_len: int = 800) -> str:
         return "\n".join(
             f"[{record['id']}] {record.get('doc')} | {record.get('section')} | "

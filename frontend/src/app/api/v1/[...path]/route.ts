@@ -115,6 +115,17 @@ async function tryProxyToBackend(req: Request, endpoint: string, preloadedBody?:
   }
 }
 
+function isConversational(text: string): boolean {
+  const clean = text.trim().toLowerCase().replace(/[^\w\s]/g, "");
+  const common = new Set([
+    "hi", "hello", "hey", "hiya", "howdy", "sup",
+    "good morning", "good afternoon", "good evening",
+    "who are you", "what can you do", "help", "how are you",
+    "what is trace", "thanks", "thank you", "what are you"
+  ]);
+  return common.has(clean) || (clean.split(/\s+/).length <= 2 && common.has(clean));
+}
+
 async function callLlmWithContext(
   userMessage: string,
   targetDocs: DemoDocumentDetail[],
@@ -123,6 +134,8 @@ async function callLlmWithContext(
   const groqKey = process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY;
   const nvidiaKey = process.env.NVIDIA_API_KEY;
 
+  const conversational = isConversational(userMessage);
+
   const docContext =
     evidence.length > 0
       ? evidence
@@ -130,11 +143,17 @@ async function callLlmWithContext(
           .join("\n\n")
       : targetDocs.map((d) => `[Document: ${d.title} (${d.filename})]:\n${d.text.slice(0, 1500)}`).join("\n\n");
 
-  const systemPrompt = `You are TRACE Copilot, an enterprise IT legal and compliance assistant.
+  const systemPrompt = conversational
+    ? `You are TRACE Copilot, an enterprise IT legal, regulatory, and compliance assistant.
+You are articulate, warm, and conversational like ChatGPT or Claude.
+Respond naturally to greetings or general inquiries: introduce yourself, briefly describe how you assist organizations with contracts (MSAs, SLAs), statutory directives (like CERT-In and DPDP Act 2023), and risk gap detection, and invite the user to ask a question.`
+    : `You are TRACE Copilot, an enterprise IT legal and compliance assistant.
 Your task is to analyze the provided documents, contracts, internal policies, and statutory regulations (e.g. CERT-In, DPDP Act 2023, RBI IT guidelines) to answer the user's inquiry accurately.
 Always ground your answer strictly in the provided document excerpts and obligations. Cite specific clauses, sections, and deadlines where applicable. Avoid generic boilerplate.`;
 
-  const userPrompt = `Document Context:\n${docContext}\n\nUser Inquiry: ${userMessage}\n\nProvide a structured, evidence-backed answer:`;
+  const userPrompt = conversational
+    ? userMessage
+    : `Document Context:\n${docContext}\n\nUser Inquiry: ${userMessage}\n\nProvide a structured, evidence-backed answer:`;
 
   if (groqKey) {
     const baseUrl = process.env.OPENAI_BASE_URL || "https://api.groq.com/openai/v1";
@@ -345,11 +364,19 @@ export async function POST(req: Request, { params }: RouteParams) {
   if (subpath === "copilot/message") {
     const messageText = bodyJson.message || "compliance analysis";
     const docId = bodyJson.context?.document_id || bodyJson.context?.selected_document_id;
+    const conversational = isConversational(messageText);
 
-    const { targetDocs, evidence } = searchKnowledgeBase(messageText, docId);
+    const { targetDocs, evidence } = conversational
+      ? { targetDocs: [], evidence: [] }
+      : searchKnowledgeBase(messageText, docId);
+
     const liveAnswer = await callLlmWithContext(messageText, targetDocs, evidence);
     const localSynthesis = synthesizeLocalAnswer(messageText, targetDocs, evidence);
-    const finalAnswer = liveAnswer || localSynthesis.answer;
+    const finalAnswer =
+      liveAnswer ||
+      (conversational
+        ? "Hello! I am **TRACE Copilot**, your enterprise IT legal and compliance assistant. How can I help you analyze your contracts, check statutory requirements, or assess risk findings today?"
+        : localSynthesis.answer);
 
     const hasKey = Boolean(process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.NVIDIA_API_KEY);
     const isNvidia = Boolean(process.env.NVIDIA_API_KEY);
@@ -357,27 +384,43 @@ export async function POST(req: Request, { params }: RouteParams) {
 
     return Response.json({
       response: finalAnswer,
-      reasoning_summary: `Synthesized from verified compliance evidence across: ${targetDocs.map((d) => d.title).join(", ")}.`,
-      conflict_confidence: localSynthesis.confidence,
-      risk_score: localSynthesis.riskScore,
-      statutory_authority: localSynthesis.statutoryAuthority,
-      suggested_actions: localSynthesis.suggestedActions,
+      reasoning_summary: conversational
+        ? "Conversational greeting handled dynamically by TRACE Copilot."
+        : `Synthesized from verified compliance evidence across: ${targetDocs.map((d) => d.title).join(", ")}.`,
+      conflict_confidence: conversational ? null : localSynthesis.confidence,
+      risk_score: conversational ? null : localSynthesis.riskScore,
+      statutory_authority: conversational ? null : localSynthesis.statutoryAuthority,
+      suggested_actions: conversational
+        ? [
+            "Show active high-risk compliance findings",
+            "Compare CloudHost SLA against CERT-In 6-hour directive",
+            "What are the data retention requirements under DPDP?",
+          ]
+        : localSynthesis.suggestedActions,
       provider: providerName,
-      graph_context_used: true,
-      graph_source: "TRACE Regulatory Knowledge Graph",
-      graph_references: targetDocs.map((d) => ({ id: d.id, label: d.title, type: d.document_type })),
-      citations: localSynthesis.citations,
+      graph_context_used: !conversational,
+      graph_source: conversational ? null : "TRACE Regulatory Knowledge Graph",
+      graph_references: conversational ? [] : targetDocs.map((d) => ({ id: d.id, label: d.title, type: d.document_type })),
+      citations: conversational ? [] : localSynthesis.citations,
     });
   }
 
   if (subpath === "copilot/stream") {
     const messageText = bodyJson.message || "compliance query";
     const docId = bodyJson.context?.document_id || bodyJson.context?.selected_document_id;
+    const conversational = isConversational(messageText);
 
-    const { targetDocs, evidence } = searchKnowledgeBase(messageText, docId);
+    const { targetDocs, evidence } = conversational
+      ? { targetDocs: [], evidence: [] }
+      : searchKnowledgeBase(messageText, docId);
+
     const liveAnswer = await callLlmWithContext(messageText, targetDocs, evidence);
     const localSynthesis = synthesizeLocalAnswer(messageText, targetDocs, evidence);
-    const finalContent = liveAnswer || localSynthesis.answer;
+    const finalContent =
+      liveAnswer ||
+      (conversational
+        ? "Hello! I am **TRACE Copilot**, your enterprise IT legal and compliance assistant. How can I help you analyze your contracts, check statutory requirements, or assess risk findings today?"
+        : localSynthesis.answer);
 
     const hasKey = Boolean(process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.NVIDIA_API_KEY);
     const isNvidia = Boolean(process.env.NVIDIA_API_KEY);
@@ -391,8 +434,9 @@ export async function POST(req: Request, { params }: RouteParams) {
           encoder.encode(
             `data: ${JSON.stringify({
               type: "status",
-              message:
-                targetDocs.length === 1
+              message: conversational
+                ? "Connecting to TRACE Copilot…"
+                : targetDocs.length === 1
                   ? `Analyzing ${targetDocs[0].title}…`
                   : "Cross-referencing enterprise policies & statutory directives…",
             })}\n\n`
