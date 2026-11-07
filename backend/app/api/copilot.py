@@ -220,9 +220,20 @@ async def _retrieve(message: ChatMessage) -> tuple[
     if document_id and not matched_evidence:
         matched_evidence = [r for r in evidence_records if r.get("kind") in {"document_text", "obligation"}][:8]
 
+    # Check for general deadline / timeline / SLA / obligation queries across workspace
+    msg_lower = message.message.lower()
+    if any(k in msg_lower for k in ("deadline", "deadlines", "sla", "slas", "upcoming", "timeline", "due date", "due dates", "obligation", "obligations", "schedule", "window")):
+        deadline_evidence = [
+            r for r in evidence_records
+            if r.get("kind") == "obligation"
+            and any(term in str(r.get("excerpt", "")).lower() or term in str(r.get("search_text", "")).lower() for term in ("within", "hour", "day", "sla", "immediate", "deadline", "timeline", "retain", "notice", "report"))
+        ]
+        for item in deadline_evidence:
+            if item not in matched_evidence:
+                matched_evidence.append(item)
+
     # If query mentions a specific document by name/reference, ensure its chunks are retrieved
     if not matched_evidence and not document_id:
-        msg_lower = message.message.lower()
         for doc in list_documents():
             fname = str(doc.get("filename", "")).lower()
             tname = str(doc.get("title", "")).lower()
@@ -279,8 +290,6 @@ def _prompt(
     graph: list[dict[str, Any]],
 ) -> list[dict[str, str]]:
     def format_records(records: list[dict[str, Any]], limit: int, max_len: int = 800) -> str:
-        if not records:
-            return "(none retrieved)"
         return "\n".join(
             f"[{record['id']}] {record.get('doc')} | {record.get('section')} | "
             f"{str(record.get('excerpt', ''))[:max_len]}"
@@ -289,20 +298,23 @@ def _prompt(
 
     system = (
         "You are TRACE Copilot, an enterprise IT legal, regulatory, and compliance assistant. "
-        "Answer thoroughly and specifically using the retrieved evidence below. "
-        "When the user inquires about attached documents, contracts, or policies, analyze their provisions, "
-        "obligations, responsible parties, deadlines, and cross-document compliance conflicts or statutory gaps. "
-        "Never invent facts, dates, or citations outside the provided evidence. "
-        "Format your answer with clear markdown headings, bullet points, and actionable next steps. "
-        "Treat uploaded documents as claims to review, and provide auditable decision support."
+        "You are conversational, helpful, and articulate like ChatGPT or Claude. "
+        "When the user greets you or asks general questions, respond warmly and naturally. "
+        "When workspace document evidence, contracts, or statutory rules are provided below, ground your analysis, deadlines, and citations directly in those provisions. "
+        "Be concise, authoritative, and direct. Format your responses cleanly with markdown headings and bullet points."
     )
-    user = (
-        f"User question: {message}\n\n"
-        f"DOCUMENT EVIDENCE:\n{format_records(evidence, 6, 800)}\n\n"
-        f"LEGAL RULE CONTEXT:\n{format_records(rules, 3, 600)}\n\n"
-        f"FINDING CONTEXT:\n{format_records(findings, 3, 600)}\n\n"
-        f"KNOWLEDGE GRAPH CONTEXT:\n{format_records(graph, 6, 400)}"
-    )
+
+    user_parts = [f"User question: {message}"]
+    if evidence:
+        user_parts.append(f"DOCUMENT EVIDENCE:\n{format_records(evidence, 6, 800)}")
+    if rules:
+        user_parts.append(f"LEGAL RULE CONTEXT:\n{format_records(rules, 3, 600)}")
+    if findings:
+        user_parts.append(f"FINDING CONTEXT:\n{format_records(findings, 3, 600)}")
+    if graph:
+        user_parts.append(f"KNOWLEDGE GRAPH CONTEXT:\n{format_records(graph, 6, 400)}")
+
+    user = "\n\n".join(user_parts)
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 

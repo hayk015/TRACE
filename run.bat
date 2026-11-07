@@ -99,20 +99,15 @@ echo ======================================================================
 echo   Starting Backend API Server...
 echo ======================================================================
 echo.
-if not exist "backend\.venv\Scripts\activate.bat" (
-    echo Python virtual environment not found in backend\.venv.
-    echo Running dependency installation first...
-    call :install_deps
-)
 if not exist "backend\.env" (
     copy "backend\.env.example" "backend\.env" >nul
 )
 
-cd /d "%~dp0backend"
-call .venv\Scripts\activate.bat
+cd /d "%~dp0"
+set HF_HOME=D:\huggingface
 echo Starting TRACE Backend API on http://127.0.0.1:8000 ...
 echo Swagger UI at http://127.0.0.1:8000/docs
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --app-dir backend --reload
 cd /d "%~dp0"
 goto menu
 
@@ -142,16 +137,11 @@ goto menu
 :start_all
 echo.
 echo ======================================================================
-echo   Starting TRACE Platform (Backend + Frontend)...
+echo   Starting TRACE Full Platform (Model + Backend + Frontend)...
 echo ======================================================================
 echo.
 
 :: Auto-check prerequisites
-if not exist "backend\.venv\Scripts\activate.bat" (
-    echo Virtual environment not found. Setting up...
-    call :install_deps
-)
-
 if not exist "frontend\node_modules" (
     echo Frontend dependencies not found. Installing...
     cd /d "%~dp0frontend"
@@ -166,28 +156,41 @@ if not exist "frontend\.env.local" (
     copy "frontend\.env.example" "frontend\.env.local" >nul
 )
 
-echo [1/2] Launching Backend API in a separate window...
-start "TRACE - Backend API (:8000)" /D "%~dp0backend" cmd /k "title TRACE Backend API (:8000) && call .venv\Scripts\activate.bat && echo =================================================== && echo   TRACE Backend API running on http://127.0.0.1:8000 && echo   Swagger Docs: http://127.0.0.1:8000/docs && echo =================================================== && echo. && python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
+echo [1/3] Launching Fine-Tuned Model Server (trace-llama3.1-v3 on :8001)...
+start "TRACE - Model Server (:8001)" /D "%~dp0" cmd /k "title TRACE Model Server (:8001) && set HF_HOME=D:\huggingface && echo =================================================== && echo   TRACE Model Server running on http://127.0.0.1:8001 && echo   Model: trace-llama3.1-v3 (RTX A2000 GPU) && echo =================================================== && echo. && python finetune/serve_v3.py"
 
-echo [2/2] Launching Frontend Server in a separate window...
+echo [2/3] Launching Backend API in a separate window (:8000)...
+start "TRACE - Backend API (:8000)" /D "%~dp0" cmd /k "title TRACE Backend API (:8000) && set HF_HOME=D:\huggingface && echo =================================================== && echo   TRACE Backend API running on http://127.0.0.1:8000 && echo   Swagger Docs: http://127.0.0.1:8000/docs && echo =================================================== && echo. && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --app-dir backend --reload"
+
+echo [3/3] Launching Frontend Server in a separate window (:3000)...
 start "TRACE - Frontend (:3000)" /D "%~dp0frontend" cmd /k "title TRACE Frontend (:3000) && echo =================================================== && echo   TRACE Frontend starting on http://localhost:3000 && echo =================================================== && echo. && npm run dev"
 
 echo.
 echo ======================================================================
-echo   Services Launched!
+echo   All 3 Services Launched!
 echo ======================================================================
-echo   Dashboard:     http://localhost:3000
+echo   Model Server:  http://127.0.0.1:8001 (trace-llama3.1-v3)
 echo   Backend API:   http://127.0.0.1:8000
+echo   Frontend App:  http://localhost:3000
 echo   API Docs:      http://127.0.0.1:8000/docs
 echo   Health Check:  http://127.0.0.1:8000/health
 echo ======================================================================
 echo.
-echo Opening browser to http://localhost:3000 in a few seconds...
-ping 127.0.0.1 -n 6 >nul
+echo Waiting for Model Server to load weights into GPU VRAM (~15 seconds)...
+:wait_model
+curl.exe --connect-timeout 1 -s http://127.0.0.1:8001/health 2>nul | findstr /i "ok" >nul
+if errorlevel 1 (
+    <nul set /p=.
+    ping 127.0.0.1 -n 3 >nul
+    goto wait_model
+)
+echo.
+echo [OK] TRACE v3 Model is live and ready on GPU!
+echo Opening browser to http://localhost:3000 ...
 start http://localhost:3000
 
 echo.
-echo Both services are running in their own windows.
+echo All services are running in their own windows.
 echo To stop services, close the respective windows or press Ctrl+C inside them.
 echo.
 if "%~1"=="" pause

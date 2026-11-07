@@ -170,6 +170,7 @@ def workspace_evidence_records() -> list[dict[str, Any]]:
             if obl_unique_id in seen_obligation_ids:
                 continue
             seen_obligation_ids.add(obl_unique_id)
+            deadline_keywords = " deadline deadlines timeline timeframe schedule upcoming " if obligation.get("deadline_text") else " obligation obligations "
             records.append({
                 "id": obl_unique_id,
                 "document_id": doc_id,
@@ -177,7 +178,7 @@ def workspace_evidence_records() -> list[dict[str, Any]]:
                 "section": obligation.get("source_section") or "Extracted obligation",
                 "page": obligation.get("source_page"),
                 "excerpt": excerpt,
-                "search_text": f"{filename} {doc_obj.get('title', '')} {obligation.get('actor', '')} {obligation.get('action', '')} {obligation.get('object_description', '')} {obligation.get('deadline_text', '')} {excerpt}",
+                "search_text": f"{filename} {doc_obj.get('title', '')} {obligation.get('actor', '')} {obligation.get('action', '')} {obligation.get('object_description', '')} {obligation.get('deadline_text', '')}{deadline_keywords}{excerpt}",
                 "kind": "obligation",
             })
 

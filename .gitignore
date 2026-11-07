@@ -34,3 +34,14 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Binaries & local tunnels
+cloudflared.exe
+
+# Model weights & training checkpoints (hosted externally on Kaggle/HuggingFace)
+finetune/output/
+*.zip
+*.safetensors
+*.pt
+*.bin
+

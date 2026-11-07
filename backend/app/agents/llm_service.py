@@ -336,11 +336,11 @@ class LLMService:
             )
             response.raise_for_status()
             body = response.json()
-        content = (
-            body.get("choices", [{}])[0]
-            .get("message", {})
-            .get("content", "")
-        )
+        msg = body.get("choices", [{}])[0].get("message", {})
+        content = msg.get("content", "")
+        if not content or not content.strip():
+            # Support reasoning models (DeepSeek, etc.) that place output or chain-of-thought in reasoning_content
+            content = msg.get("reasoning_content", "")
         if not isinstance(content, str) or not content.strip():
             raise RuntimeError("OpenAI-compatible API returned an empty response")
         return content.strip()

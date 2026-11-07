@@ -2984,10 +2984,84 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   window.traceCopilotResponse = async function (message, container) {
+    const aiMsg = document.createElement('div');
+    aiMsg.className = 'flex items-end gap-3 self-start';
+    aiMsg.innerHTML = `<div class="w-8 h-8 rounded-full bg-secondary-container text-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[16px]">auto_awesome</span></div><div class="max-w-[80%] flex flex-col gap-2"><div class="bg-surface-container-lowest rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm border border-outline-variant/30"><div class="copilot-content font-body-md text-body-md text-on-surface mb-2 whitespace-pre-wrap"><span class="italic text-on-surface-variant">Analyzing workspace policies &amp; evidence…</span></div><div class="copilot-footer hidden flex items-center gap-4 mt-3 pt-3 border-t border-outline-variant/20 font-code-sm text-code-sm"><span>Confidence: <strong class="text-primary copilot-conf">95%</strong></span><span>Provider: <strong class="text-primary copilot-prov">trace-llama3.1-v3</strong></span></div><div class="copilot-citations hidden mt-3 font-code-sm text-code-sm text-on-surface-variant"></div></div></div>`;
+    container.appendChild(aiMsg);
+    container.scrollTop = container.scrollHeight;
+
+    const contentEl = aiMsg.querySelector('.copilot-content');
+    const footerEl = aiMsg.querySelector('.copilot-footer');
+    const confEl = aiMsg.querySelector('.copilot-conf');
+    const provEl = aiMsg.querySelector('.copilot-prov');
+    const citationsEl = aiMsg.querySelector('.copilot-citations');
+
     try {
-      const response = await request('/copilot/message', { method: 'POST', body: JSON.stringify({ message }) });
-      renderCopilotResponse(message, response, container);
+      let token = null;
+      try {
+        token = window.parent !== window && window.parent.TRACE_getAuthToken
+          ? await window.parent.TRACE_getAuthToken()
+          : window.localStorage.getItem('trace_token');
+      } catch (_) {}
+
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      const res = await fetch(`${API_BASE}/copilot/stream`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ message }),
+      });
+
+      if (!res.ok) {
+        const fallbackRes = await request('/copilot/message', { method: 'POST', body: JSON.stringify({ message }) });
+        aiMsg.remove();
+        renderCopilotResponse(message, fallbackRes, container);
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let accumulated = '';
+      let buffer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const jsonStr = line.slice(6).trim();
+          if (!jsonStr || jsonStr === '[DONE]') continue;
+          try {
+            const ev = JSON.parse(jsonStr);
+            if (ev.type === 'token') {
+              accumulated += ev.content;
+              contentEl.textContent = accumulated;
+              container.scrollTop = container.scrollHeight;
+            } else if (ev.type === 'metadata') {
+              footerEl.classList.remove('hidden');
+              if (ev.conflict_confidence != null) confEl.textContent = `${ev.conflict_confidence}%`;
+              if (ev.provider) provEl.textContent = ev.provider;
+            } else if (ev.type === 'citations' && ev.citations && ev.citations.length) {
+              citationsEl.classList.remove('hidden');
+              citationsEl.textContent = `${ev.citations.length} verified citation(s)`;
+            } else if (ev.type === 'status') {
+              if (!accumulated) contentEl.innerHTML = `<span class="italic text-on-surface-variant">${escapeHtml(ev.message)}</span>`;
+            }
+          } catch (_) {}
+        }
+      }
+
+      if (!accumulated.trim()) {
+        contentEl.textContent = 'TRACE returned an empty response.';
+      }
+      footerEl.classList.remove('hidden');
     } catch (error) {
+      aiMsg.remove();
       renderCopilotResponse(message, { response: `TRACE could not reach the copilot service: ${error.message}`, provider: 'Offline' }, container);
     }
   };

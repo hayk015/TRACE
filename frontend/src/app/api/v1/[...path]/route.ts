@@ -74,7 +74,7 @@ const DEMO_GRAPH = {
   ],
 };
 
-async function tryProxyToBackend(req: Request, endpoint: string): Promise<Response | null> {
+async function tryProxyToBackend(req: Request, endpoint: string, preloadedBody?: ArrayBuffer): Promise<Response | null> {
   const backendUrl = process.env.BACKEND_API_URL?.replace(/\/$/, "");
   if (!backendUrl) return null;
 
@@ -89,14 +89,26 @@ async function tryProxyToBackend(req: Request, endpoint: string): Promise<Respon
       }
     });
 
-    const body = req.method !== "GET" && req.method !== "HEAD" ? await req.arrayBuffer() : undefined;
+    const body = preloadedBody ?? (req.method !== "GET" && req.method !== "HEAD" ? await req.arrayBuffer() : undefined);
 
     const res = await fetch(targetUrl, {
       method: req.method,
       headers,
       body,
     });
-    return res;
+
+    const responseHeaders = new Headers();
+    res.headers.forEach((val, key) => {
+      if (!["content-encoding", "content-length", "transfer-encoding", "connection"].includes(key.toLowerCase())) {
+        responseHeaders.set(key, val);
+      }
+    });
+
+    return new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers: responseHeaders,
+    });
   } catch (err) {
     // If backend is unreachable (e.g. not running), fallback seamlessly to the built-in Next.js engine
     return null;
@@ -290,21 +302,26 @@ export async function POST(req: Request, { params }: RouteParams) {
   const { path } = await params;
   const subpath = path.join("/");
 
-  const proxied = await tryProxyToBackend(req, subpath);
+  const rawBody = await req.arrayBuffer().catch(() => undefined);
+  const proxied = await tryProxyToBackend(req, subpath, rawBody);
   if (proxied) return proxied;
+
+  let bodyJson: Record<string, any> = {};
+  if (rawBody && rawBody.byteLength > 0) {
+    try {
+      bodyJson = JSON.parse(new TextDecoder().decode(rawBody));
+    } catch (_) {}
+  }
 
   // Standalone Handlers
   if (subpath === "auth/login") {
-    let email = "demo@trace.ai";
+    let email = bodyJson.username || bodyJson.email || "demo@trace.ai";
     const contentType = req.headers.get("content-type") || "";
-    if (contentType.includes("application/x-www-form-urlencoded")) {
-      const text = await req.text();
-      const p = new URLSearchParams(text);
-      email = p.get("username") || p.get("email") || "demo@trace.ai";
-    } else if (contentType.includes("application/json")) {
+    if (contentType.includes("application/x-www-form-urlencoded") && rawBody) {
       try {
-        const json = await req.json();
-        email = json.username || json.email || "demo@trace.ai";
+        const text = new TextDecoder().decode(rawBody);
+        const p = new URLSearchParams(text);
+        email = p.get("username") || p.get("email") || email;
       } catch (_) {}
     }
 
@@ -316,13 +333,8 @@ export async function POST(req: Request, { params }: RouteParams) {
   }
 
   if (subpath === "auth/register") {
-    let fullName = "Analyst";
-    let email = "demo@trace.ai";
-    try {
-      const json = await req.json();
-      fullName = json.full_name || fullName;
-      email = json.email || email;
-    } catch (_) {}
+    const fullName = bodyJson.full_name || "Analyst";
+    const email = bodyJson.email || "demo@trace.ai";
     return Response.json({
       access_token: "demo-jwt-token-trace-2026",
       token_type: "bearer",
@@ -331,13 +343,8 @@ export async function POST(req: Request, { params }: RouteParams) {
   }
 
   if (subpath === "copilot/message") {
-    let messageText = "compliance analysis";
-    let docId: string | undefined;
-    try {
-      const body = await req.json();
-      messageText = body.message || messageText;
-      docId = body.context?.document_id || body.context?.selected_document_id;
-    } catch (_) {}
+    const messageText = bodyJson.message || "compliance analysis";
+    const docId = bodyJson.context?.document_id || bodyJson.context?.selected_document_id;
 
     const { targetDocs, evidence } = searchKnowledgeBase(messageText, docId);
     const liveAnswer = await callLlmWithContext(messageText, targetDocs, evidence);
@@ -364,13 +371,8 @@ export async function POST(req: Request, { params }: RouteParams) {
   }
 
   if (subpath === "copilot/stream") {
-    let messageText = "compliance query";
-    let docId: string | undefined;
-    try {
-      const body = await req.json();
-      messageText = body.message || messageText;
-      docId = body.context?.document_id || body.context?.selected_document_id;
-    } catch (_) {}
+    const messageText = bodyJson.message || "compliance query";
+    const docId = bodyJson.context?.document_id || bodyJson.context?.selected_document_id;
 
     const { targetDocs, evidence } = searchKnowledgeBase(messageText, docId);
     const liveAnswer = await callLlmWithContext(messageText, targetDocs, evidence);
