@@ -23,7 +23,7 @@ logger = logging.getLogger("serve_v3")
 logging.basicConfig(level=logging.INFO)
 
 MODEL_ID = "unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit"
-ADAPTER_DIR = "finetune/output/trace_llama3.1_lora_v3/final_adapter"
+ADAPTER_DIR = "finetune/output/trace_llama3.1_lora_v5/final_adapter"
 
 app = FastAPI(title="TRACE Fine-Tuned v3 Model Server")
 app.add_middleware(
