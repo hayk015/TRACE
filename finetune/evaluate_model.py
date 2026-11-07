@@ -24,7 +24,7 @@ from trace_schemas import ARCHETYPES, Obligation
 
 MODEL_ID = "unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit"
 ADAPTER_DIR = "finetune/output/trace_llama3.1_lora/final_adapter"
-MAX_NEW = {"extraction": 350, "conflict": 650, "copilot": 750}
+MAX_NEW = {"extraction": 350, "conflict": 650, "copilot": 750, "conversational": 450}
 GATES = {"json_strict_valid": 0.98, "schema_valid": 0.97, "verdict_acc": 0.90, "archetype_macro_f1": 0.85,
          "citation_precision": 0.98, "refusal_acc": 0.90}
 
@@ -178,8 +178,10 @@ def main():
         elif meta["task"] == "conflict":
             v, ar = parse_conflict(out)
             cf.append({"gv": meta["verdict"], "pv": v, "ga": meta["archetype"], "pa": ar})
-        else:
+        elif meta["task"] == "copilot":
             cp.append(score_copilot(msgs[1]["content"], out, meta))
+        else:
+            pass  # conversational turn logged in samples
         if len(samples) < 6 and (i % 10 == 0):
             samples.append({"task": meta["task"], "output": out[:700]})
         print(f"\r{i}/{len(rows)}", end="", flush=True)

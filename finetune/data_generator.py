@@ -567,11 +567,125 @@ def gen_copilot(r):
     return item, meta
 
 
+# --------------------------------------------------------------------------- Task 4: conversational intent, identity & disambiguation
+GREETINGS_PROMPTS = [
+    "hi", "hello", "hey", "hello there", "good morning", "good afternoon", "good evening",
+    "greetings", "hi copilot", "hello trace copilot", "hey there", "hi team", "hello trace",
+    "hey trace", "hi there", "quick question", "can you help me?"
+]
+
+IDENTITY_PROMPTS = [
+    "who are you?", "what is TRACE?", "what is your role?", "tell me about yourself",
+    "what are you?", "who created you?", "what is your purpose in this system?",
+    "explain what trace copilot is"
+]
+
+CAPABILITY_PROMPTS = [
+    "what can you do?", "how can you help me?", "what features do you offer?",
+    "how do I use this workspace?", "what kind of questions can I ask?",
+    "what regulatory frameworks do you cover?", "how do you analyze contracts?",
+    "what documents can you inspect?"
+]
+
+DISAMBIGUATION_PROMPTS = [
+    "tell me about deadlines", "what are the timelines?", "what are our biggest risks?",
+    "summarize our compliance obligations", "what conflicts exist across our contracts?",
+    "give me a summary of the policies", "show me our vendor obligations",
+    "what are the incident response times?"
+]
+
+CLOSING_PROMPTS = [
+    "thank you", "thanks for the help", "understood, thank you", "that was very helpful",
+    "got it, thanks", "thanks copilot", "goodbye", "bye for now", "perfect, thanks!"
+]
+
+
+def gen_conversational(r):
+    category = r.choice(["greeting", "identity", "capabilities", "disambiguation", "closing"])
+    with_evidence = r.random() < 0.45
+
+    if category == "greeting":
+        q = r.choice(GREETINGS_PROMPTS)
+        answer = "\n".join([
+            "Hello! I am **TRACE Copilot**, your enterprise IT legal and compliance assistant.", "",
+            "I help compliance officers, legal counsel, and SecOps teams review commercial contracts "
+            "(MSAs, SLAs, DPAs) and ensure strict alignment with statutory directives like the "
+            "**CERT-In 6-hour cybersecurity reporting directive** and **DPDP Act 2023**.", "",
+            "### How I can assist you today:",
+            "- **Detect Compliance Conflicts:** Identify timing mismatches between vendor notice windows (e.g. 72h) and mandatory statutory rules.",
+            "- **Extract Obligations:** Parse contract clauses into structured responsibilities, conditions, and deadlines.",
+            "- **Assess Risk & Penalties:** Calculate multi-factor financial liability and cybersecurity risk scores.",
+            "- **Verify Evidence:** Inspect auditable proof bundles backed by exact document and section citations.", "",
+            "What contract, policy, or compliance topic would you like to explore?"
+        ])
+    elif category == "identity":
+        q = r.choice(IDENTITY_PROMPTS)
+        answer = "\n".join([
+            "I am **TRACE Copilot** — the conversational reasoning engine for the **Traceable Reasoning & Compliance Engine (TRACE)** platform.", "",
+            "### Core Operating Principle",
+            "> *\"No important conclusion should exist without a traceable path back to evidence.\"*", "",
+            "Unlike general-purpose conversational LLMs that may hallucinate legal assertions, I combine:",
+            "1. **Deterministic Verification:** Mathematical gap analysis for deadlines, financial liability caps, and uptime commitments.",
+            "2. **Strict Grounding:** Every compliance conclusion links directly to verified document IDs, sections, page boundaries, and knowledge-graph relationships.",
+            "3. **Auditable Proof Bundles:** Complete step-by-step reasoning chains explaining the legal authority and recommended contract remediation."
+        ])
+    elif category == "capabilities":
+        q = r.choice(CAPABILITY_PROMPTS)
+        answer = "\n".join([
+            "### 🛠️ TRACE Copilot Capabilities Overview", "",
+            "I provide end-to-end legal and contractual intelligence across four core pillars:", "",
+            "#### 1. Cross-Document Conflict & Gap Detection",
+            "- Identifies contradictory terms across multi-party contracts (e.g. upstream CloudHost 72h notice vs statutory CERT-In 6h mandate).",
+            "- Calculates timeline disparities and mathematical impossibilities.", "",
+            "#### 2. Structured Obligation Extraction",
+            "- Parses complex legal clauses into actionable attributes: **Actor**, **Action**, **Object**, **Recipient**, **Trigger**, and **Deadline** (Hours / Days).", "",
+            "#### 3. Statutory Regulatory Baselines",
+            "- Built-in ground truth for: **CERT-In Cyber Security Directions 2022**, **Digital Personal Data Protection Act 2023 (DPDP)**, **IT Act 2000**, and **ISO/IEC 27001**.", "",
+            "#### 4. Interactive Knowledge Graph & Risk Intelligence",
+            "- Explores dependency chains connecting vendors, production infrastructure, affected customers, and legal liability."
+        ])
+    elif category == "disambiguation":
+        q = r.choice(DISAMBIGUATION_PROMPTS)
+        answer = "\n".join([
+            "### ⏱️ Workspace Compliance & Operational Timelines Overview", "",
+            "Your workspace indexes several critical timelines across contracts and statutory directives:", "",
+            "1. **Statutory Incident Reporting:** Qualifying cyber incidents must be reported to **CERT-In within 6 hours** (`DOC-REG-01`).",
+            "2. **Vendor Breach Notification:** Upstream provider CloudHost commits to notification within **72 hours** (`DOC-VENDOR-01`), representing an active compliance gap.",
+            "3. **Internal Escalation SLA:** The Cyber Incident Response Plan mandates escalation to the Incident Commander within **2 hours** (`DOC-POL-04`).",
+            "4. **Mandatory Log Retention:** ICT system logs must be retained securely within Indian jurisdiction for rolling **180 days** (`DOC-REG-01` & `DOC-POL-03`).",
+            "5. **High Availability Commitment:** Production customer SLAs guarantee **99.99% monthly availability** (`DOC-SLA-01`).", "",
+            "Which of these specific areas would you like to review in detail?"
+        ])
+    else:  # closing
+        q = r.choice(CLOSING_PROMPTS)
+        answer = "\n".join([
+            "You are very welcome! If you need to analyze contract clauses, audit vendor SLA commitments, or verify statutory regulatory alignment in the future, I am here to assist.", "",
+            "Have a productive and compliant day!"
+        ])
+
+    if with_evidence:
+        sc = build_scenario(r)
+        chunks = sc.provs[:2]
+        ev = "\n".join(f"[{p.doc_id}] {p.title} | {p.ref} | {p.text}" for p in chunks)
+        user = f"User question: {q}\n\nDOCUMENT EVIDENCE:\n{ev}\n\nLEGAL RULE CONTEXT:\nNone retrieved.\n\nFINDING CONTEXT:\nNone retrieved.\n\nKNOWLEDGE GRAPH CONTEXT:\nNone retrieved."
+    else:
+        user = f"User question: {q}"
+
+    item = {"messages": [{"role": "system", "content": SYSTEM_COPILOT}, {"role": "user", "content": user},
+                         {"role": "assistant", "content": answer}]}
+    meta = {"task": "conversational", "category": category, "with_evidence": with_evidence}
+    return item, meta
+
+
 # --------------------------------------------------------------------------- assembly
-def build(n, seed, seen, mix=(0.45, 0.30, 0.25)):
+def build(n, seed, seen, mix=(0.35, 0.25, 0.25, 0.15)):
     r = random.Random(seed)
-    targets = [("extraction", gen_extraction, int(n * mix[0])), ("conflict", gen_conflict, int(n * mix[1]))]
-    targets.append(("copilot", gen_copilot, n - targets[0][2] - targets[1][2]))
+    targets = [
+        ("extraction", gen_extraction, int(n * mix[0])),
+        ("conflict", gen_conflict, int(n * mix[1])),
+        ("copilot", gen_copilot, int(n * mix[2])),
+    ]
+    targets.append(("conversational", gen_conversational, n - sum(t[2] for t in targets)))
     out = []
     for name, fn, cnt in targets:
         got, tries = 0, 0
