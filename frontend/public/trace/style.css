@@ -223,46 +223,6 @@ body.text-body-md {
   display: none;
 }
 
-.calendar-event-viewport {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.calendar-event-text {
-  display: inline-block;
-  width: max-content;
-}
-
-.calendar-event-text.is-overflowing {
-  animation: calendar-event-marquee var(--calendar-marquee-duration) linear infinite alternate;
-}
-
-.calendar-event-viewport:hover .calendar-event-text {
-  animation-play-state: paused;
-}
-
-@keyframes calendar-event-marquee {
-  to {
-    transform: translateX(calc(var(--calendar-marquee-distance) * -1));
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .calendar-event-viewport {
-    white-space: normal;
-  }
-
-  .calendar-event-text.is-overflowing {
-    animation: none;
-  }
-
-  .calendar-event-text {
-    width: auto;
-    white-space: normal;
-  }
-}
-
 /* Fail-safe alignment guard: prevents any view from sliding behind the 260px fixed sidebar */
 @media (min-width: 1025px) {
   #app-shell > main[id^="section-"],
@@ -1032,4 +992,17 @@ body.text-body-md {
       radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 16%), rgb(0 0 0 / 0%)) left center / 12px 100% no-repeat scroll,
       radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 16%), rgb(0 0 0 / 0%)) right center / 12px 100% no-repeat scroll;
   }
+}
+
+/* --- Live API panels (documents / findings / graph / dashboard) ------------- */
+[id^="trace-live-"] .justify-between > span {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+[id^="trace-live-"] table,
+[id^="trace-live-"] td {
+  white-space: normal;
+}
+[id^="trace-live-"] td:first-child {
+  min-width: 15rem;
 }

@@ -51,7 +51,7 @@ export function TraceWorkspaceFrame({
   const apiBase =
     process.env.NEXT_PUBLIC_API_URL || "/api/v1"
 
-  const params = new URLSearchParams({ view, api: apiBase })
+  const params = new URLSearchParams({ view, api: apiBase, v: "20261109" })
   if (authenticated) params.set("session", "1")
   if (findingId) params.set("finding", findingId)
 

@@ -275,26 +275,6 @@ function insertPrompt(btn) {
   }
 }
 
-function updateCalendarEventMarquees() {
-  document.querySelectorAll('.calendar-event-viewport').forEach(viewport => {
-    const text = viewport.querySelector('.calendar-event-text');
-    if (!text || viewport.clientWidth === 0) return;
-
-    text.classList.remove('is-overflowing');
-    text.style.removeProperty('--calendar-marquee-distance');
-    text.style.removeProperty('--calendar-marquee-duration');
-
-    const overflow = text.scrollWidth - viewport.clientWidth;
-    if (overflow > 0) {
-      text.style.setProperty('--calendar-marquee-distance', `${overflow}px`);
-      text.style.setProperty('--calendar-marquee-duration', `${Math.max(6, overflow / 16)}s`);
-      text.classList.add('is-overflowing');
-    }
-  });
-}
-
-window.addEventListener('resize', updateCalendarEventMarquees);
-
 
 document.addEventListener('DOMContentLoaded', () => {
   const navLinks = document.querySelectorAll('a[data-path]');
@@ -335,9 +315,6 @@ document.addEventListener('DOMContentLoaded', () => {
       // Show target section
       if (targetSection) {
         targetSection.style.display = 'block';
-        if (targetPath === 'deadlines') {
-          window.requestAnimationFrame(updateCalendarEventMarquees);
-        }
         // Fail-safe alignment check: ensure content is never tucked under the 260px sidebar
         if (window.innerWidth >= 1024) {
           let p = targetSection.parentElement;
