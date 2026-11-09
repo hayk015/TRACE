@@ -47,7 +47,7 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Compliance Reports</h1>
+        <h1 className="text-h1">Compliance Reports</h1>
         <p className="text-muted-foreground">
           View and download generated risk dossiers, policy matching results, and compliance audits.
         </p>

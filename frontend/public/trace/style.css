@@ -1,17 +1,217 @@
 @layer base {
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+    --weight-bold: 700;
+
+    --tracking-display: -0.045em;
+    --tracking-h1: -0.035em;
+    --tracking-h2: -0.025em;
+    --tracking-h3: -0.02em;
+    --tracking-heading: -0.01em;
+    --tracking-body: 0;
+    --tracking-caption: 0.01em;
+    --tracking-overline: 0.1em;
+
+    --line-display: 1.05;
+    --line-h1: 1.1;
+    --line-h2: 1.15;
+    --line-h3: 1.25;
+    --line-h4: 1.3;
+    --line-h5: 1.4;
+    --line-h6: 1.4;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+    --space-20: 80px;
+    --space-24: 96px;
+    --space-32: 128px;
+
+    --page-gutter: 20px;
+    --container-width: 1280px;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-2xl: 20px;
+    --radius-modal: 24px;
+    --radius-pill: 999px;
+
+    --header-height: 64px;
+    --button-height: 44px;
+    --button-height-mobile: 48px;
+    --input-height: 48px;
+    --touch-target: 44px;
+
+    --text-display: clamp(2rem, 4vw, 3rem);
+    --text-h1: clamp(2rem, 3.2vw, 2.5rem);
+    --text-h2: clamp(1.75rem, 2.8vw, 2.25rem);
+    --text-h3: clamp(1.5rem, 2.4vw, 1.75rem);
+    --text-h4: 1.25rem;
+    --text-h5: 1.125rem;
+    --text-h6: 1rem;
+    --line-heading: 1.2;
+    --line-body: 1.55;
+    --motion-duration: 180ms;
+  }
+
   html, body {
     margin: 0;
     padding: 0;
   }
+
   body {
     overscroll-behavior: none;
+    min-width: 320px;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: var(--line-body);
+    font-weight: 400;
+    letter-spacing: 0;
   }
+
+  :where(h1, h2, h3, h4, h5, h6) {
+    line-height: var(--line-heading);
+    font-weight: 600;
+    text-wrap: pretty;
+  }
+
+  :where(button, input, select, textarea) {
+    font: inherit;
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 3px solid rgb(0 81 56 / 65%);
+    outline-offset: 3px;
+  }
+
+  :where(img, svg, video, canvas) {
+    max-width: 100%;
+  }
+
+  @media (min-width: 768px) {
+    :root {
+      --page-gutter: 32px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    :root {
+      --page-gutter: 64px;
+    }
+  }
+
+  @media (min-width: 1440px) {
+    :root {
+      --page-gutter: 80px;
+      --container-width: 1440px;
+    }
+  }
+
   main > :first-child {
     margin-top: 0 !important;
   }
   main > :last-child {
     margin-bottom: 0 !important;
   }
+}
+
+body :is(
+  .font-body-sm,
+  .font-body-md,
+  .font-body-lg,
+  .font-title-lg,
+  .font-title-md,
+  .font-title-sm,
+  .font-display-lg,
+  .font-display-lg-mobile,
+  .font-headline-lg,
+  .font-headline-lg-mobile,
+  .font-headline-md,
+  .font-headline-sm,
+  .font-label-md
+) {
+  font-family: var(--font-sans);
+}
+
+body :is(.font-code-sm, .font-code-md) {
+  font-family: var(--font-mono);
+}
+
+body[class*="font-"] {
+  font-family: var(--font-sans);
+}
+
+body.text-body-md {
+  font-size: 1rem;
+  line-height: var(--line-body);
+}
+
+#app-shell main .text-body-md {
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+#app-shell main .text-body-sm {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+#app-shell main .text-display-lg {
+  font-size: var(--text-display);
+  line-height: var(--line-display);
+  letter-spacing: var(--tracking-display);
+}
+
+#app-shell main .text-headline-lg {
+  font-size: var(--text-h2);
+  line-height: var(--line-h2);
+  letter-spacing: var(--tracking-h2);
+}
+
+#app-shell main .text-headline-md {
+  font-size: var(--text-h3);
+  line-height: var(--line-h3);
+  letter-spacing: var(--tracking-h3);
+}
+
+#app-shell main .text-headline-sm {
+  font-size: var(--text-h4);
+  line-height: var(--line-h4);
+  letter-spacing: var(--tracking-heading);
+}
+
+#app-shell main .text-title-lg {
+  font-size: 1.125rem;
+  line-height: var(--line-h4);
+  letter-spacing: var(--tracking-heading);
+}
+
+#app-shell main .rounded-xl {
+  border-radius: var(--radius-xl);
+}
+
+#app-shell main[id^="section-"] > div {
+  width: 100%;
+  max-width: var(--container-width);
+  margin-inline: auto;
+  padding: 24px clamp(var(--space-6), 4vw, var(--page-gutter));
+  box-sizing: border-box;
+}
+
+#app-sidebar nav a {
+  min-height: var(--touch-target);
 }
 
 /* Cross-browser scrollbar hiding */
@@ -23,13 +223,813 @@
   display: none;
 }
 
+.calendar-event-viewport {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.calendar-event-text {
+  display: inline-block;
+  width: max-content;
+}
+
+.calendar-event-text.is-overflowing {
+  animation: calendar-event-marquee var(--calendar-marquee-duration) linear infinite alternate;
+}
+
+.calendar-event-viewport:hover .calendar-event-text {
+  animation-play-state: paused;
+}
+
+@keyframes calendar-event-marquee {
+  to {
+    transform: translateX(calc(var(--calendar-marquee-distance) * -1));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-event-viewport {
+    white-space: normal;
+  }
+
+  .calendar-event-text.is-overflowing {
+    animation: none;
+  }
+
+  .calendar-event-text {
+    width: auto;
+    white-space: normal;
+  }
+}
+
 /* Fail-safe alignment guard: prevents any view from sliding behind the 260px fixed sidebar */
-@media (min-width: 768px) {
+@media (min-width: 1025px) {
   #app-shell > main[id^="section-"],
   body > main[id^="section-"] {
     margin-left: 260px !important;
     width: calc(100vw - 260px) !important;
     max-width: calc(100vw - 260px) !important;
     box-sizing: border-box !important;
+  }
+}
+
+@media (min-width: 1025px) {
+  #app-shell main .risk-quick-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  #app-shell main .risk-quick-actions > button {
+    flex: 0 0 auto;
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+
+  #app-shell main .risk-quick-actions > button > span:not(.material-symbols-outlined) {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+#mobile-menu-btn,
+#mobile-nav-backdrop {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  html,
+  body {
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  #app-shell {
+    width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  #app-shell > aside {
+    width: min(280px, calc(100vw - 56px));
+    transform: translateX(-100%);
+    transition: transform 180ms ease;
+  }
+
+  #app-shell.mobile-nav-open > aside {
+    transform: translateX(0);
+  }
+
+  #mobile-nav-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    border: 0;
+    background: rgb(0 0 0 / 35%);
+  }
+
+  #app-shell.mobile-nav-open #mobile-nav-backdrop {
+    display: block;
+  }
+
+  #app-shell > div {
+    width: 100%;
+    min-width: 0;
+    padding-left: 0 !important;
+  }
+
+  #app-shell header {
+    left: 0 !important;
+    right: 0;
+    width: 100%;
+    height: 64px;
+    gap: 8px;
+    padding-inline: 12px;
+    box-sizing: border-box;
+  }
+
+  #app-shell header button {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  #app-shell button {
+    min-height: var(--touch-target);
+  }
+
+  #mobile-menu-btn {
+    display: inline-flex;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgb(111 122 115 / 25%);
+    border-radius: 8px;
+    background: transparent;
+    color: #3f4943;
+  }
+
+  #app-shell header > div:first-of-type {
+    min-width: 0;
+    max-width: none;
+  }
+
+  #app-shell header input {
+    min-width: 0;
+    padding-right: 8px;
+  }
+
+  #app-shell header kbd,
+  #app-shell header .h-6.w-px {
+    display: none;
+  }
+
+  #app-shell header > div:last-child {
+    flex: 0 0 auto;
+    gap: 4px;
+  }
+
+  #app-shell main[id^="section-"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0;
+    margin-left: 0 !important;
+    overflow-x: clip;
+  }
+
+  #app-shell main[id^="section-"] > div {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 24px var(--page-gutter) !important;
+    box-sizing: border-box;
+  }
+
+  #app-shell main .text-display-lg {
+    font-size: clamp(2rem, 7vw, 2.75rem);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  #app-shell main .findings-version-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  #app-shell main .findings-version-title-group {
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  #app-shell main .findings-version-title {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+
+  #app-shell main .findings-version-title h3,
+  #app-shell main .findings-version-title p {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  #app-shell main .findings-version-counts {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  #app-shell main p,
+  #app-shell main a {
+    overflow-wrap: anywhere;
+  }
+
+  #app-shell main section > .flex {
+    flex-wrap: wrap;
+  }
+
+  #app-shell main .grid > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #app-shell main .flex > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #app-shell main button.flex {
+    align-items: center;
+    justify-content: center;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  #app-shell main button.flex > .material-symbols-outlined {
+    flex: 0 0 1em;
+    width: 1em;
+    max-width: none;
+  }
+
+  #app-shell main button.flex > span:not(.material-symbols-outlined) {
+    flex: 0 1 auto;
+    min-width: 0;
+    text-align: center;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  #app-shell main .risk-action-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  #app-shell main .risk-action-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  #app-shell main .risk-action-group > button {
+    width: 100%;
+  }
+
+  @media (max-width: 359px) {
+    #app-shell main .risk-quick-actions {
+      align-items: stretch;
+      flex-direction: column;
+      width: 100%;
+    }
+
+    #app-shell main .risk-quick-actions > button {
+      width: 100%;
+    }
+  }
+
+  #app-shell main .mobile-heading-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 4px 8px;
+  }
+
+  #app-shell main .mobile-heading-row > h3 {
+    flex: 1 1 100%;
+    align-items: flex-start;
+  }
+
+  #app-shell main .mobile-heading-row > h3 > .material-symbols-outlined {
+    flex: 0 0 auto;
+    max-width: none;
+  }
+
+  #app-shell main .mobile-heading-row > span {
+    flex: 1 1 100%;
+  }
+
+  #app-shell main .rounded-xl {
+    border-radius: var(--radius-xl);
+  }
+
+  #app-shell main .text-body-md {
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+
+  #app-shell main input,
+  #app-shell main select {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 1rem;
+  }
+
+  #app-shell main table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  #app-shell main .overflow-x-auto {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* ==========================================================================
+   Alignment & spacing fixes
+   ========================================================================== */
+
+/* --- Sidebar: active and idle items share one box model + type scale ------ */
+#app-sidebar nav a {
+  border-left: 3px solid transparent;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+#app-sidebar nav a[aria-current="page"] {
+  border-left-color: #005138;
+}
+
+/* --- Page headers: title shrinks, action buttons never wrap or squash ----- */
+.page-header > :first-child {
+  min-width: 0;
+}
+.page-header > :last-child {
+  flex-shrink: 0;
+}
+.page-header button,
+.page-header a {
+  white-space: nowrap;
+}
+.page-header button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 767px) {
+  #app-shell main .page-header > div:last-child {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+    gap: 8px;
+    align-items: stretch;
+  }
+  #app-shell main .page-header > div:last-child > button,
+  #app-shell main .page-header > button:last-child {
+    width: 100%;
+  }
+  #app-shell main .page-header > div:last-child > :not(button) {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+}
+
+/* --- Dashboard KPI cards: numbers share one baseline ---------------------- */
+.kpi-card > div:first-child {
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+}
+.kpi-card > div:last-child > div:last-child {
+  min-height: 2.25rem;
+  align-items: flex-start;
+}
+
+/* --- Tables: consistent type size, no wrapped pills/headers, visible scroll */
+#app-shell main table,
+#app-shell main table.text-body-md,
+#app-shell main table .text-body-md {
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+#app-shell main th {
+  white-space: nowrap;
+}
+#app-shell main td.text-center,
+#app-shell main td.text-right {
+  white-space: nowrap;
+}
+/* compact cells so every column (incl. Status) fits next to the alerts column */
+#app-shell main table th,
+#app-shell main table td {
+  padding-inline: 0.75rem;
+}
+#app-shell main table th {
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+}
+#app-shell main td [class*="rounded-full"],
+#app-shell main td [class*="uppercase"] {
+  white-space: nowrap;
+}
+#app-shell main .overflow-x-auto:has(> table),
+#app-shell main table {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(111 122 115 / 55%) transparent;
+  -ms-overflow-style: auto;
+}
+#app-shell main .overflow-x-auto:has(> table)::-webkit-scrollbar,
+#app-shell main table::-webkit-scrollbar {
+  display: block;
+  height: 8px;
+}
+#app-shell main .overflow-x-auto:has(> table)::-webkit-scrollbar-thumb,
+#app-shell main table::-webkit-scrollbar-thumb {
+  background: rgb(111 122 115 / 45%);
+  border-radius: 8px;
+}
+
+/* --- Chip rows / tab rows: stay on one line and scroll instead of overlapping */
+#scatter-filter-container {
+  max-width: 100%;
+  overflow-x: auto;
+}
+#scatter-filter-container > button,
+#kg-filter-bar > button,
+.kg-tab-btn,
+.trace-suggestions > button {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+#app-shell main :is(#scatter-filter-container, #kg-filter-bar, .kg-panel-tabs, .trace-suggestions) > * {
+  min-width: auto;
+  flex-shrink: 0;
+}
+#kg-filter-bar,
+#scatter-filter-container,
+.kg-panel-tabs {
+  scrollbar-width: none;
+}
+.kg-panel-tabs {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+}
+.kg-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}
+#kg-filter-bar {
+  max-width: 100%;
+}
+
+@media (max-width: 1024px) {
+  #app-shell #scatter-filter-container > button,
+  #app-shell #kg-filter-bar > button,
+  #app-shell .kg-panel-tabs > button,
+  #app-shell .trace-suggestions > button {
+    min-height: 36px;
+  }
+}
+
+/* --- Label / value rows: value never wraps, label truncates --------------- */
+#app-shell main .justify-between > .truncate {
+  min-width: 0;
+}
+#app-shell main .justify-between > .truncate + span {
+  flex-shrink: 0;
+  white-space: nowrap;
+  margin-left: 0.5rem;
+}
+
+/* --- Findings bar chart rows ---------------------------------------------- */
+.bar-row > .bar-label {
+  line-height: 1.25rem;
+}
+
+/* --- Action Center ---------------------------------------------------------- */
+#sim-metric-risk-score,
+#sim-scenario-id {
+  white-space: nowrap;
+}
+:has(> #sim-metric-risk-score),
+:has(> #sim-scenario-id) {
+  flex-wrap: wrap;
+}
+#simulation-cascade-grid .justify-between.items-center {
+  gap: 0.5rem;
+}
+#simulation-cascade-grid .justify-between.items-center > :last-child {
+  text-align: right;
+}
+
+/* --- TRACE copilot ---------------------------------------------------------- */
+#section-trace > div {
+  height: calc(100dvh - 68px);
+}
+#trace-input {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .trace-suggestions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  /* charts: keep the plot readable instead of shrinking it to ~45% */
+  #app-shell main svg[viewBox="0 0 700 360"] {
+    min-width: 560px;
+    height: 280px;
+  }
+}
+
+/* --- Stack the dashboard scatter legend above the plot on phones ----------- */
+@media (max-width: 640px) {
+  #app-shell main .select-none > .absolute.top-4.right-4 {
+    position: static;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+}
+
+
+/* --- Segmented filters / tab strips: one line, scroll if needed ------------- */
+.seg-filter,
+#tierFilters {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.seg-filter > button,
+#tierFilters > button {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+@media (max-width: 1024px) {
+  #app-shell .seg-filter > button,
+  #app-shell #tierFilters > button {
+    min-height: 36px;
+  }
+}
+
+/* --- Risk summary cards: label + value stay readable instead of truncating -- */
+#section-risk-intelligence .mt-4.bg-surface-container-low .justify-between {
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+#section-risk-intelligence .mt-4.bg-surface-container-low .justify-between > .truncate {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+#section-risk-intelligence .mt-4.bg-surface-container-low .justify-between > .truncate + span {
+  margin-left: auto;
+}
+
+/* --- Action Center CTA buttons --------------------------------------------- */
+.cta-grid > button {
+  white-space: nowrap;
+}
+
+/* --- TRACE composer buttons are true squares on every screen --------------- */
+#trace-attach-btn,
+#trace-send-btn {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+
+/* --- Touch targets on phones/tablets ---------------------------------------- */
+@media (max-width: 1024px) {
+  #app-shell main button:has(> .material-symbols-outlined:only-child) {
+    min-width: 44px;
+  }
+  #app-shell main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  #app-shell main select {
+    min-height: 44px;
+  }
+  #app-shell main a:has(> .material-symbols-outlined) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 640px) {
+  #scatter-filter-container {
+    flex-shrink: 0;
+  }
+}
+
+/* --- Policy pipeline captions wrap instead of being cut with an ellipsis ---- */
+#section-policy-matching .font-code-sm.mt-1.truncate {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+/* --- KG detail-panel tabs: thin scrollbar so the hidden tabs are discoverable */
+.kg-panel-tabs {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(111 122 115 / 55%) transparent;
+}
+.kg-panel-tabs::-webkit-scrollbar {
+  display: block;
+  height: 6px;
+}
+.kg-panel-tabs::-webkit-scrollbar-thumb {
+  background: rgb(111 122 115 / 45%);
+  border-radius: 6px;
+}
+
+/* --- Small-screen wrap safety for rows that previously overflowed ----------- */
+#section-knowledge-graph .flex.items-center.gap-3:has(> .flex.items-center.gap-1\.5.font-title-sm) {
+  flex-wrap: wrap;
+  row-gap: 0.5rem;
+}
+#kg-filter-bar + div {
+  flex-wrap: wrap;
+}
+#section-findings .flex.items-center.gap-8.justify-center {
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+}
+#section-action-center .flex.justify-between.text-code-sm.font-code-sm {
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+#app-shell main button.font-code-sm {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  /* the dashboard plot keeps a readable size and scrolls sideways inside its card */
+  #app-shell main .select-none:has(> svg[viewBox="0 0 700 360"]) {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(111 122 115 / 55%) transparent;
+  }
+  #app-shell main .select-none:has(> svg[viewBox="0 0 700 360"])::-webkit-scrollbar {
+    display: block;
+    height: 6px;
+  }
+  #app-shell main .select-none:has(> svg[viewBox="0 0 700 360"])::-webkit-scrollbar-thumb {
+    background: rgb(111 122 115 / 45%);
+    border-radius: 6px;
+  }
+}
+
+/* --- Badges/pills never get squashed into the text next to them ------------- */
+#app-shell main .flex > span[class*="rounded"][class*="uppercase"] {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+#section-findings .flex.items-center.gap-2.mb-1 {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+/* --- Eyebrow / breadcrumb rows above page titles wrap cleanly --------------- */
+#section-knowledge-graph .page-header > :first-child > div:first-child,
+#section-risk-intelligence .page-header > :first-child > div:first-child,
+#section-action-center .page-header > :first-child > div:first-child,
+#section-policy-matching .page-header > :first-child > div:first-child {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+#section-knowledge-graph .page-header > :first-child > div:first-child > span,
+#section-risk-intelligence .page-header > :first-child > div:first-child span,
+#section-action-center .page-header > :first-child > div:first-child span,
+#section-policy-matching .page-header > :first-child > div:first-child span {
+  white-space: nowrap;
+}
+
+/* --- Knowledge-graph canvas overlays: legend sits above the controls, minimap
+       is dropped when there is not enough room --------------------------------- */
+@media (max-width: 1279px) {
+  #section-knowledge-graph .absolute.bottom-4.left-48 {
+    left: 1rem;
+    right: 1rem;
+    bottom: 4.25rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 4px;
+    border-radius: 12px;
+  }
+  #section-knowledge-graph .absolute.bottom-4.right-4.w-32 {
+    display: none;
+  }
+}
+
+/* --- Phones ------------------------------------------------------------------ */
+@media (max-width: 640px) {
+  #app-shell .trace-suggestions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  #scatterSearch,
+  #scatterSearch:is(input) {
+    width: 100%;
+  }
+  #app-shell main :has(> #scatterSearch) {
+    width: 100%;
+  }
+}
+
+/* --- Icons never shrink/overlap the text beside them -------------------------- */
+.material-symbols-outlined {
+  flex-shrink: 0;
+}
+
+/* --- Risk plot: `flex-1` collapsed its 420px height inside a column on phones -- */
+@media (max-width: 1023px) {
+  #section-risk-intelligence [class*="h-[420px]"] {
+    flex: none;
+    height: 420px;
+  }
+}
+#section-risk-intelligence .font-code-md.text-headline-sm {
+  white-space: nowrap;
+}
+
+/* --- Risk plot on phones/tablets: keep a readable plot width and scroll sideways */
+@media (max-width: 1023px) {
+  #section-risk-intelligence :has(> [class*="h-[420px]"]) {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(111 122 115 / 55%) transparent;
+  }
+  #section-risk-intelligence :has(> [class*="h-[420px]"])::-webkit-scrollbar {
+    display: block;
+    height: 6px;
+  }
+  #section-risk-intelligence :has(> [class*="h-[420px]"])::-webkit-scrollbar-thumb {
+    background: rgb(111 122 115 / 45%);
+    border-radius: 6px;
+  }
+  #section-risk-intelligence [class*="h-[420px]"] {
+    min-width: 680px;
+  }
+}
+
+@media (max-width: 1023px) {
+  #app-shell main #section-risk-intelligence [class*="h-[420px]"],
+  #section-risk-intelligence [class*="h-[420px]"] {
+    max-width: none;
+    flex-shrink: 0;
+  }
+}
+#section-risk-intelligence .font-code-md.text-headline-sm {
+  flex-shrink: 0;
+}
+#section-risk-intelligence :has(> .font-code-md.text-headline-sm) {
+  flex-shrink: 0;
+}
+
+@media (max-width: 1023px) {
+  #app-shell #section-risk-intelligence [class*="h-[420px]"] {
+    min-width: 680px;
+    max-width: none;
+    flex-shrink: 0;
+  }
+}
+
+/* --- Scrollable tables on small screens: edge shadows show there is more ------ */
+@media (max-width: 1024px) {
+  #app-shell main table {
+    background:
+      linear-gradient(to right, #fff 30%, rgb(255 255 255 / 0%)) left center / 40px 100% no-repeat local,
+      linear-gradient(to left, #fff 30%, rgb(255 255 255 / 0%)) right center / 40px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 16%), rgb(0 0 0 / 0%)) left center / 12px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 16%), rgb(0 0 0 / 0%)) right center / 12px 100% no-repeat scroll;
   }
 }

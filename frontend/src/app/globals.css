@@ -4,6 +4,71 @@
 
 @layer base {
   :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+    --weight-bold: 700;
+
+    --tracking-display: -0.045em;
+    --tracking-h1: -0.035em;
+    --tracking-h2: -0.025em;
+    --tracking-h3: -0.02em;
+    --tracking-heading: -0.01em;
+    --tracking-body: 0;
+    --tracking-caption: 0.01em;
+    --tracking-overline: 0.1em;
+
+    --line-display: 1.05;
+    --line-h1: 1.1;
+    --line-h2: 1.15;
+    --line-h3: 1.25;
+    --line-h4: 1.3;
+    --line-h5: 1.4;
+    --line-h6: 1.4;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+    --space-20: 80px;
+    --space-24: 96px;
+    --space-32: 128px;
+
+    --page-gutter: 20px;
+    --container-width: 1280px;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-2xl: 20px;
+    --radius-modal: 24px;
+    --radius-pill: 999px;
+
+    --header-height: 64px;
+    --button-height: 44px;
+    --button-height-mobile: 48px;
+    --input-height: 48px;
+    --touch-target: 44px;
+
+    --text-display: clamp(2.5rem, 5vw, 4rem);
+    --text-h1: clamp(2.125rem, 4vw, 3rem);
+    --text-h2: clamp(1.75rem, 3vw, 2.25rem);
+    --text-h3: clamp(1.5rem, 2.5vw, 1.75rem);
+    --text-h4: 1.375rem;
+    --text-h5: 1.125rem;
+    --text-h6: 1rem;
+    --line-heading: 1.2;
+    --line-body: 1.6;
+    --motion-duration: 180ms;
+
     --background: 40 88% 97%;
     --foreground: 51 14% 10%;
 
@@ -32,7 +97,17 @@
     --input: 136 10% 77%;
     --ring: 161 100% 16%;
 
-    --radius: 0.5rem;
+    --radius: var(--radius-lg);
+  }
+}
+
+@layer utilities {
+  .duration-motion {
+    transition-duration: var(--motion-duration);
+  }
+
+  .page-gutter {
+    padding-inline: var(--page-gutter);
   }
 }
 
@@ -40,7 +115,91 @@
   * {
     @apply border-border;
   }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    text-size-adjust: 100%;
+  }
+
   body {
     @apply bg-background text-foreground;
+    min-width: 320px;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: var(--line-body);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  :where(h1, h2, h3, h4, h5, h6) {
+    line-height: var(--line-heading);
+    font-weight: 600;
+    text-wrap: pretty;
+  }
+
+  :where(p) {
+    text-wrap: pretty;
+  }
+
+  :where(button, input, select, textarea) {
+    font: inherit;
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 3px solid hsl(var(--ring) / 0.65);
+    outline-offset: 3px;
+  }
+
+  :where(img, svg, video, canvas) {
+    max-width: 100%;
+  }
+
+  @media (min-width: 768px) {
+    :root {
+      --page-gutter: 32px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    :root {
+      --page-gutter: 64px;
+    }
+  }
+
+  @media (min-width: 1440px) {
+    :root {
+      --page-gutter: 80px;
+      --container-width: 1440px;
+    }
+  }
+
+  @media (max-width: 767px) {
+    :root {
+      --text-display: 2.5rem;
+      --text-h1: 2.125rem;
+      --text-h2: 1.75rem;
+      --text-h3: 1.5rem;
+      --text-h4: 1.25rem;
+      --text-h5: 1.125rem;
+      --text-h6: 1rem;
+    }
+
+    input,
+    select,
+    textarea {
+      font-size: 1rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

@@ -275,11 +275,50 @@ function insertPrompt(btn) {
   }
 }
 
+function updateCalendarEventMarquees() {
+  document.querySelectorAll('.calendar-event-viewport').forEach(viewport => {
+    const text = viewport.querySelector('.calendar-event-text');
+    if (!text || viewport.clientWidth === 0) return;
+
+    text.classList.remove('is-overflowing');
+    text.style.removeProperty('--calendar-marquee-distance');
+    text.style.removeProperty('--calendar-marquee-duration');
+
+    const overflow = text.scrollWidth - viewport.clientWidth;
+    if (overflow > 0) {
+      text.style.setProperty('--calendar-marquee-distance', `${overflow}px`);
+      text.style.setProperty('--calendar-marquee-duration', `${Math.max(6, overflow / 16)}s`);
+      text.classList.add('is-overflowing');
+    }
+  });
+}
+
+window.addEventListener('resize', updateCalendarEventMarquees);
+
 
 document.addEventListener('DOMContentLoaded', () => {
   const navLinks = document.querySelectorAll('a[data-path]');
   const sidebarLinks = document.querySelectorAll('aside nav a[data-path]');
   const sections = document.querySelectorAll('main[id^="section-"]');
+  const appShell = document.getElementById('app-shell');
+  const mobileMenuButton = document.getElementById('mobile-menu-btn');
+  const mobileNavBackdrop = document.getElementById('mobile-nav-backdrop');
+
+  const closeMobileNav = () => {
+    appShell?.classList.remove('mobile-nav-open');
+    mobileMenuButton?.setAttribute('aria-expanded', 'false');
+    mobileMenuButton?.setAttribute('aria-label', 'Open navigation menu');
+  };
+
+  mobileMenuButton?.addEventListener('click', () => {
+    const isOpen = appShell?.classList.toggle('mobile-nav-open') ?? false;
+    mobileMenuButton.setAttribute('aria-expanded', String(isOpen));
+    mobileMenuButton.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
+  });
+  mobileNavBackdrop?.addEventListener('click', closeMobileNav);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeMobileNav();
+  });
 
   navLinks.forEach(link => {
     link.addEventListener('click', (e) => {
@@ -296,8 +335,11 @@ document.addEventListener('DOMContentLoaded', () => {
       // Show target section
       if (targetSection) {
         targetSection.style.display = 'block';
+        if (targetPath === 'deadlines') {
+          window.requestAnimationFrame(updateCalendarEventMarquees);
+        }
         // Fail-safe alignment check: ensure content is never tucked under the 260px sidebar
-        if (window.innerWidth >= 768) {
+        if (window.innerWidth >= 1024) {
           let p = targetSection.parentElement;
           let hasPl = false;
           while (p && p !== document.body) {
@@ -342,6 +384,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (notifDrop) notifDrop.classList.add('hidden');
       if (profileDrop) profileDrop.classList.add('hidden');
 
+      if (window.innerWidth < 1024 && link.closest('aside')) closeMobileNav();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   });

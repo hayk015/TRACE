@@ -7,13 +7,6 @@
   <meta content="width=device-width, initial-scale=1.0" name="viewport" />
   <meta content="web_dashboard" name="shell-type" />
   <link rel="icon" type="image/png" href="trace-logo.png" />
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0"
-    rel="stylesheet" />
-  <link href="https://fonts.googleapis.com" rel="preconnect" />
-  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&amp;display=swap"
-    rel="stylesheet" />
   <link
     href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
     rel="stylesheet" />
@@ -28,8 +21,8 @@
   <!-- ==========================================
      LOGIN PAGE
      ========================================== -->
-  <div id="login-page" class="fixed inset-0 z-[200] flex items-center justify-center bg-inverse-on-surface">
-    <div class="w-full max-w-md px-6">
+  <div id="login-page" class="fixed inset-0 z-[200] flex overflow-y-auto bg-inverse-on-surface">
+    <div class="w-full max-w-md px-6 py-8 m-auto">
       <!-- Logo -->
       <div class="flex flex-col items-center mb-8">
         <div
@@ -146,7 +139,7 @@
 
   <!-- Main App Shell (hidden until login) -->
   <div id="app-shell" style="display:none;">
-    <aside
+    <aside id="app-sidebar"
       class="fixed left-0 top-0 h-screen w-[260px] bg-surface-bright border-r border-outline-variant/40 z-50 flex flex-col justify-between select-none">
       <div class="flex flex-col">
         <div
@@ -185,9 +178,14 @@
               class="material-symbols-outlined text-[20px]">psychology</span><span>TRACE</span></a></nav>
       </div>
     </aside>
+    <button id="mobile-nav-backdrop" type="button" aria-label="Close navigation menu"></button>
     <div class="pl-[260px]">
       <header
         class="fixed top-0 left-[260px] right-0 h-[68px] bg-surface-bright/95 backdrop-blur-md border-b border-outline-variant/40 z-40 px-gutter flex items-center justify-between shadow-[0_1px_8px_rgba(18,55,42,0.04)]">
+        <button id="mobile-menu-btn" type="button" aria-label="Open navigation menu" aria-controls="app-sidebar"
+          aria-expanded="false">
+          <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+        </button>
         <div class="flex-1 max-w-xl">
           <div class="relative flex items-center"><span
               class="material-symbols-outlined absolute left-3 text-outline text-[18px] pointer-events-none">search</span><input
@@ -293,7 +291,7 @@
         <div class="p-[28px] w-full">
           <div class="flex flex-col w-full gap-space-lg">
             <!-- TOP HEADER / ACTION BAR -->
-            <section class="flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+            <section class="page-header flex flex-col md:flex-row md:items-center justify-between gap-space-md">
               <div class="flex flex-col">
                 <div
                   class="flex items-center gap-space-xs text-secondary font-code-sm text-code-sm uppercase tracking-wider">
@@ -328,7 +326,7 @@
             <section class="grid grid-cols-2 lg:grid-cols-5 gap-space-md">
               <!-- 1. Total Contracts -->
               <div
-                class="p-4 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+                class="p-4 rounded-xl bg-surface-container-lowest shadow-sm kpi-card flex flex-col justify-between hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between">
                   <span class="font-label-md text-label-md text-on-surface-variant">Total Contracts</span>
                   <div class="w-8 h-8 rounded-lg bg-secondary-container text-primary flex items-center justify-center">
@@ -345,7 +343,7 @@
               </div>
               <!-- 2. Upcoming Deadlines -->
               <div
-                class="p-4 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+                class="p-4 rounded-xl bg-surface-container-lowest shadow-sm kpi-card flex flex-col justify-between hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between">
                   <span class="font-label-md text-label-md text-on-surface-variant">Upcoming Deadlines</span>
                   <div
@@ -363,7 +361,7 @@
               </div>
               <!-- 3. Overdue Obligations -->
               <div
-                class="p-4 rounded-xl bg-error-container/30 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow relative overflow-hidden">
+                class="p-4 rounded-xl bg-error-container/30 shadow-sm kpi-card flex flex-col justify-between hover:shadow-md transition-shadow relative overflow-hidden">
                 <div class="flex items-center justify-between">
                   <span class="font-label-md text-label-md text-on-surface-variant">Overdue Obligations</span>
                   <div class="w-8 h-8 rounded-lg bg-error text-on-error flex items-center justify-center">
@@ -380,7 +378,7 @@
               </div>
               <!-- 4. Active Risks -->
               <div
-                class="p-4 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+                class="p-4 rounded-xl bg-surface-container-lowest shadow-sm kpi-card flex flex-col justify-between hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between">
                   <span class="font-label-md text-label-md text-on-surface-variant">Active Risks</span>
                   <div
@@ -400,7 +398,7 @@
               </div>
               <!-- 5. Responsible Teams -->
               <div
-                class="p-4 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow col-span-2 lg:col-span-1">
+                class="p-4 rounded-xl bg-surface-container-lowest shadow-sm kpi-card flex flex-col justify-between hover:shadow-md transition-shadow col-span-2 lg:col-span-1">
                 <div class="flex items-center justify-between">
                   <span class="font-label-md text-label-md text-on-surface-variant">Responsible Teams</span>
                   <div class="w-8 h-8 rounded-lg bg-secondary-fixed text-primary flex items-center justify-center">
@@ -649,7 +647,7 @@
                       <!-- Quad Reference Shading: Critical zone top-right -->
                       <rect fill="#ba1a1a" fill-opacity="0.06" height="70" rx="6" width="240" x="420" y="30"></rect>
                       <text fill="#ba1a1a" font-family="JetBrains Mono" font-size="10" opacity="0.6" text-anchor="end"
-                        x="650" y="50">ZONE: SEVERE EXPOSURE</text>
+                        x="660" y="23">ZONE: SEVERE EXPOSURE</text>
                       <!-- Grid Lines & Subdivisions -->
                       <!-- Horizontal y: 300 (0), 230 (25), 160 (50), 90 (75), 30 (100) -->
                       <line opacity="0.4" stroke="#bec9c1" stroke-dasharray="3 3" x1="60" x2="660" y1="30" y2="30">
@@ -707,27 +705,27 @@
                         <circle cx="570" cy="79" fill="#ba1a1a" fill-opacity="0.2" r="14"></circle>
                         <circle class="transition-all group-hover:scale-125 origin-[570px_79px]" cx="570" cy="79"
                           fill="#ba1a1a" r="7"></circle>
-                        <rect fill="#ba1a1a" height="18" rx="4" width="95" x="495" y="90"></rect>
+                        <rect fill="#ba1a1a" height="18" rx="4" width="95" x="520" y="96"></rect>
                         <text fill="#ffffff" font-family="JetBrains Mono" font-size="9" font-weight="600"
-                          text-anchor="middle" x="542" y="103">Customer E • 82</text>
+                          text-anchor="middle" x="567.5" y="109">Customer E • 82</text>
                       </g>
                       <!-- 3. Vendor X: Impact: 75 => x=510, Risk: 71 => y = 300 - (71/100*270) = 108.3 [HIGH] -->
                       <g class="scatter-node high cursor-pointer group" data-tier="high" style="opacity: 1;"
                         onclick="selectContractPoint('Vendor X', 75, 71, 'HIGH', 'Telemetry retention purge and liability indemnification', '12 Jan 2026', 'Data Governance')">
                         <circle class="transition-all group-hover:scale-125 origin-[510px_108px]" cx="510" cy="108"
                           fill="#336851" r="7"></circle>
-                        <rect fill="#336851" height="18" rx="4" width="85" x="445" y="120"></rect>
+                        <rect fill="#336851" height="18" rx="4" width="85" x="468" y="134"></rect>
                         <text fill="#ffffff" font-family="JetBrains Mono" font-size="9" font-weight="600"
-                          text-anchor="middle" x="487" y="133">Vendor X • 71</text>
+                          text-anchor="middle" x="510.5" y="147">Vendor X • 71</text>
                       </g>
                       <!-- 4. Customer B: Impact: 70 => x=480, Risk: 65 => y = 300 - (65/100*270) = 124.5 [HIGH] -->
                       <g class="scatter-node high cursor-pointer group" data-tier="high" style="opacity: 1;"
                         onclick="selectContractPoint('Customer B', 70, 65, 'HIGH', 'Incident response coordination workflow misaligned', 'Tomorrow 9:00 AM', 'Security Operations')">
                         <circle class="transition-all group-hover:scale-125 origin-[480px_125px]" cx="480" cy="125"
                           fill="#336851" r="7"></circle>
-                        <rect fill="#336851" height="18" rx="4" width="95" x="415" y="98"></rect>
+                        <rect fill="#336851" height="18" rx="4" width="95" x="375" y="116"></rect>
                         <text fill="#ffffff" font-family="JetBrains Mono" font-size="9" font-weight="600"
-                          text-anchor="middle" x="462" y="111">Customer B • 65</text>
+                          text-anchor="middle" x="422.5" y="129">Customer B • 65</text>
                       </g>
                       <!-- 5. Customer C: Impact: 55 => x=390, Risk: 48 => y = 300 - (48/100*270) = 170.4 [MEDIUM] -->
                       <g class="scatter-node medium cursor-pointer group" data-tier="medium" style="opacity: 1;"
@@ -1108,7 +1106,7 @@
           <div class="flex flex-col w-full gap-space-lg">
 
             <!-- Top Header -->
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-space-md">
+            <div class="page-header flex flex-col md:flex-row md:items-end justify-between gap-space-md">
               <div class="flex flex-col">
                 <div
                   class="flex items-center gap-space-xs font-code-sm text-code-sm text-secondary uppercase tracking-wider">
@@ -1148,9 +1146,9 @@
             </div>
 
             <!-- Filters & Toolbar -->
-            <div class="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-space-md">
+            <div class="flex flex-col 2xl:flex-row items-stretch 2xl:items-center justify-between gap-space-md">
               <div id="kg-filter-bar"
-                class="flex items-center gap-2 overflow-x-auto pb-1 xl:pb-0 scrollbar-none bg-surface-container-lowest border border-outline-variant/40 p-1.5 rounded-full shadow-sm">
+                class="flex items-center gap-2 overflow-x-auto pb-1 2xl:pb-0 scrollbar-none bg-surface-container-lowest border border-outline-variant/40 p-1.5 rounded-full shadow-sm">
                 <button data-kg-filter="all"
                   class="kg-filter-btn px-3 py-1.5 rounded-full font-title-sm text-title-sm bg-primary text-on-primary font-semibold shadow-sm flex items-center gap-1.5 whitespace-nowrap transition-all">
                   <span>All</span>
@@ -1522,7 +1520,7 @@
 
                 <!-- Score Badge -->
                 <div id="kg-panel-score-badge"
-                  class="self-end mt-[-30px] flex flex-col items-center border border-[#EF4444]/30 bg-[#FEF2F2] rounded-full px-3 py-1">
+                  class="self-start flex flex-col items-center border border-[#EF4444]/30 bg-[#FEF2F2] rounded-full px-3 py-1">
                   <span id="kg-panel-score-label"
                     class="flex items-center gap-1 font-title-sm text-xs font-bold text-[#EF4444]">
                     <span class="material-symbols-outlined text-[14px]">warning</span> Critical Risk
@@ -1531,7 +1529,7 @@
                 </div>
 
                 <!-- Tabs -->
-                <div class="flex border-b border-outline-variant/30 mt-2">
+                <div class="kg-panel-tabs flex border-b border-outline-variant/30 mt-2">
                   <button id="kg-tab-btn-overview" data-kg-tab="overview"
                     class="kg-tab-btn px-2 pb-2 font-title-sm text-sm font-semibold text-[#176B4D] border-b-2 border-[#176B4D] transition-colors">Overview</button>
                   <button id="kg-tab-btn-relationships" data-kg-tab="relationships"
@@ -1929,7 +1927,7 @@ RETURN c, o, r, p;</code></pre>
         <div class="p-[28px] w-full">
           <div class="flex flex-col w-full gap-space-xl">
             <!-- Page Header & Key Actions -->
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-space-md">
+            <div class="page-header flex flex-col md:flex-row md:items-end justify-between gap-space-md">
               <div class="flex flex-col gap-1 min-w-0">
                 <div class="flex items-center gap-space-xs text-secondary">
                   <span class="font-code-sm text-code-sm uppercase tracking-wider">Automated Policy Engine</span>
@@ -2427,7 +2425,7 @@ RETURN c, o, r, p;</code></pre>
                   </p>
                 </div>
                 <!-- Match Filter Pill Toggles -->
-                <div class="flex items-center gap-1.5 p-1 bg-surface-container rounded-lg shrink-0">
+                <div class="seg-filter flex items-center gap-1.5 p-1 bg-surface-container rounded-lg shrink-0 max-w-full overflow-x-auto">
                   <button
                     class="px-3 py-1.5 rounded-lg text-body-sm font-body-sm font-semibold bg-surface-container-lowest text-on-surface shadow-sm"
                     type="button">All Findings (5)</button>
@@ -2676,7 +2674,7 @@ RETURN c, o, r, p;</code></pre>
         <div class="p-[28px] w-full">
           <div class="flex flex-col w-full gap-space-lg">
             <!-- Header & Context Banner -->
-            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-space-md">
+            <div class="page-header flex flex-col lg:flex-row lg:items-end justify-between gap-space-md">
               <div class="flex flex-col gap-1">
                 <div class="flex items-center gap-2">
                   <span
@@ -2696,7 +2694,7 @@ RETURN c, o, r, p;</code></pre>
                 </p>
               </div>
               <!-- Global Quick Actions -->
-              <div class="flex items-center gap-space-sm self-start lg:self-auto">
+              <div class="risk-quick-actions flex items-center gap-space-sm self-start lg:self-auto">
                 <button
                   class="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface transition-colors font-title-sm text-title-sm shadow-sm active:scale-95 cursor-pointer"
                   id="exportReportBtn" title="Export Executive Risk Dossier">
@@ -3190,7 +3188,7 @@ RETURN c, o, r, p;</code></pre>
               </div>
               <!-- SECTION: WHY IS THIS HIGH RISK? (Contribution Factor Bars) -->
               <div class="flex flex-col gap-space-sm bg-surface-container-low p-space-md rounded-xl">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between mobile-heading-row">
                   <h3 class="font-title-lg text-title-lg text-on-surface flex items-center gap-2">
                     <span class="material-symbols-outlined text-primary text-[20px]">analytics</span>
                     Decomposed Risk Attribution Factors
@@ -3269,7 +3267,7 @@ RETURN c, o, r, p;</code></pre>
               </div>
               <!-- SECTION: VISUAL REASONING CHAIN (Step-by-step Knowledge Graph Progression) -->
               <div class="flex flex-col gap-space-sm">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between mobile-heading-row">
                   <h3 class="font-title-lg text-title-lg text-on-surface flex items-center gap-2">
                     <span class="material-symbols-outlined text-primary text-[20px]">account_tree</span>
                     Root-Cause Visual Reasoning Chain
@@ -3366,7 +3364,7 @@ RETURN c, o, r, p;</code></pre>
               </div>
               <!-- SECTION: WHAT COULD HAPPEN IF MISSED? (Downstream Liability Cascade) -->
               <div class="flex flex-col gap-space-sm">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between mobile-heading-row">
                   <h3 class="font-title-lg text-title-lg text-on-surface flex items-center gap-2">
                     <span class="material-symbols-outlined text-primary text-[20px]">warning_amber</span>
                     Downstream Impact Cascade (Worst-Case Projection)
@@ -3414,8 +3412,8 @@ RETURN c, o, r, p;</code></pre>
               </div>
               <!-- ACTION BAR (Intervention Dock) -->
               <div
-                class="flex flex-wrap items-center justify-between gap-space-md pt-4 border-t border-outline-variant/30">
-                <div class="flex items-center gap-2">
+                class="risk-action-bar flex flex-wrap items-center justify-between gap-space-md pt-4 border-t border-outline-variant/30">
+                <div class="risk-action-group flex items-center gap-2">
                   <button
                     class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-title-sm text-title-sm shadow-md transition-all cursor-pointer"
                     id="notifyBtn">
@@ -3429,7 +3427,7 @@ RETURN c, o, r, p;</code></pre>
                     <span>Escalate to VP Compliance</span>
                   </button>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="risk-action-group flex items-center gap-2">
                   <button
                     class="flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-title-sm text-title-sm transition-colors cursor-pointer"
                     id="viewClauseBtn">
@@ -3611,7 +3609,7 @@ RETURN c, o, r, p;</code></pre>
               <div class="absolute top-1/2 -left-20 w-80 h-80 bg-secondary/5 rounded-full blur-3xl pointer-events-none">
               </div>
               <!-- Header Section -->
-              <div class="flex flex-col md:flex-row md:items-end justify-between gap-space-md mb-space-xl">
+              <div class="page-header flex flex-col md:flex-row md:items-end justify-between gap-space-md mb-space-xl">
                 <div class="flex flex-col">
                   <div class="flex items-center gap-2 mb-1">
                     <span
@@ -3722,8 +3720,8 @@ RETURN c, o, r, p;</code></pre>
                   </div>
                 </div>
                 <!-- Responsible AI Advisory Notice -->
-                <div class="flex items-center gap-space-sm px-space-md py-2.5 rounded-lg bg-secondary-container/30">
-                  <span class="material-symbols-outlined text-primary text-[18px]">verified_user</span>
+                <div class="flex items-start gap-space-sm px-space-md py-2.5 rounded-lg bg-secondary-container/30">
+                  <span class="material-symbols-outlined text-primary text-[18px] shrink-0 mt-0.5">verified_user</span>
                   <p class="font-body-sm text-body-sm text-on-secondary-container">
                     <strong>TRACE Responsible AI Governance:</strong> All projected impacts, probabilities, and
                     financial liability metrics represent modeled estimations. Human regulatory oversight and legal
@@ -3755,7 +3753,7 @@ RETURN c, o, r, p;</code></pre>
                   </div>
                 </div>
                 <!-- Horizontal Cascade Sequence Grid -->
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-space-sm relative"
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-space-sm relative"
                   id="simulation-cascade-grid">
                   <!-- Step 1: Trigger -->
                   <div
@@ -4232,7 +4230,7 @@ RETURN c, o, r, p;</code></pre>
                   </div>
                 </div>
                 <!-- Action Buttons Row -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md">
+                <div class="cta-grid grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-space-md">
                   <!-- CTA 1: Dispatch Alert -->
                   <button
                     class="flex items-center justify-center gap-2 bg-primary hover:bg-primary-container text-on-primary px-space-lg py-3 rounded-lg font-title-sm text-title-sm transition-all shadow-sm active:scale-98 text-center"
@@ -4443,7 +4441,7 @@ RETURN c, o, r, p;</code></pre>
         <div class="p-[28px] w-full flex flex-col gap-space-lg pb-20">
 
           <!-- Header -->
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+          <div class="page-header flex flex-col md:flex-row md:items-center justify-between gap-space-md">
             <div>
               <h1 class="font-display-lg text-display-lg text-on-surface tracking-tight mt-1">Deadlines &amp;
                 Obligations</h1>
@@ -4499,9 +4497,9 @@ RETURN c, o, r, p;</code></pre>
 
           <!-- Overdue Alert Banner -->
           <div class="flex items-start gap-3 p-4 rounded-xl bg-error-container/30 border border-error-container">
-            <span class="material-symbols-outlined text-error text-[20px] mt-0.5 shrink-0">warning</span>
-            <div class="flex-1">
-              <span class="font-title-sm text-title-sm text-error font-semibold">3 Obligations Overdue — Immediate
+            <span class="material-symbols-outlined text-error text-[20px] shrink-0">warning</span>
+            <div class="flex-1 min-w-0">
+              <span class="block font-title-sm text-title-sm text-error font-semibold">3 Obligations Overdue — Immediate
                 Action Required</span>
               <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">CloudHost SLA reporting (Sep 12),
                 CERT-In quarterly audit submission (Sep 15), and Vendor X NDA renewal (Sep 17) have passed their
@@ -4516,17 +4514,17 @@ RETURN c, o, r, p;</code></pre>
           <div
             class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden border border-outline-variant/30">
             <!-- Table Header with filters -->
-            <div class="flex items-center justify-between p-4 border-b border-outline-variant/30">
-              <div class="relative flex-1 max-w-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-outline-variant/30">
+              <div class="relative w-full sm:flex-1 sm:max-w-sm">
                 <span
                   class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[17px]">search</span>
                 <input id="deadline-search-input"
-                  class="w-full bg-surface-container-low border border-outline-variant/60 rounded-lg pl-9 pr-4 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary"
+                  class="w-full h-11 bg-surface-container-low border border-outline-variant/60 rounded-lg pl-9 pr-4 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary"
                   placeholder="Search obligations..." type="text" />
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 w-full sm:w-auto">
                 <select id="deadline-status-filter"
-                  class="bg-surface-container-low border border-outline-variant/60 rounded-lg px-3 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary text-sm">
+                  class="flex-1 min-w-0 sm:flex-none h-11 bg-surface-container-low border border-outline-variant/60 rounded-lg px-3 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary text-sm">
                   <option value="all">All Statuses</option>
                   <option value="overdue">Overdue</option>
                   <option value="due soon">Due Soon</option>
@@ -4534,7 +4532,7 @@ RETURN c, o, r, p;</code></pre>
                   <option value="completed">Completed</option>
                 </select>
                 <select id="deadline-type-filter"
-                  class="bg-surface-container-low border border-outline-variant/60 rounded-lg px-3 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary text-sm">
+                  class="flex-1 min-w-0 sm:flex-none h-11 bg-surface-container-low border border-outline-variant/60 rounded-lg px-3 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary text-sm">
                   <option value="all">All Types</option>
                   <option value="statutory">Statutory</option>
                   <option value="contractual">Contractual</option>
@@ -4865,11 +4863,11 @@ RETURN c, o, r, p;</code></pre>
                   Wk 1 · 19–25 Sep</div>
                 <div class="p-2.5 rounded-lg bg-error-container/20 border border-error-container/30">
                   <div class="font-code-sm text-code-sm text-error font-semibold text-xs">21 Sep</div>
-                  <div class="font-body-sm text-body-sm text-on-surface text-xs mt-0.5">DPDP Privacy Notice</div>
+                  <div class="calendar-event-viewport font-body-sm text-body-sm text-on-surface text-xs mt-0.5" title="DPDP Privacy Notice"><span class="calendar-event-text">DPDP Privacy Notice</span></div>
                 </div>
                 <div class="p-2.5 rounded-lg border border-outline-variant/30" style="background:#fef9ef">
                   <div class="font-code-sm text-code-sm font-semibold text-xs" style="color:#92400e">25 Sep</div>
-                  <div class="font-body-sm text-body-sm text-on-surface text-xs mt-0.5">CloudHost SLA Report</div>
+                  <div class="calendar-event-viewport font-body-sm text-body-sm text-on-surface text-xs mt-0.5" title="CloudHost SLA Report"><span class="calendar-event-text">CloudHost SLA Report</span></div>
                 </div>
               </div>
               <!-- Week 2 -->
@@ -4879,8 +4877,7 @@ RETURN c, o, r, p;</code></pre>
                   Wk 2 · 26 Sep–2 Oct</div>
                 <div class="p-2.5 rounded-lg bg-secondary-container/30 border border-primary/20">
                   <div class="font-code-sm text-code-sm text-primary font-semibold text-xs">28 Sep</div>
-                  <div class="font-body-sm text-body-sm text-on-surface text-xs mt-0.5">IT Security Framework Review
-                  </div>
+                  <div class="calendar-event-viewport font-body-sm text-body-sm text-on-surface text-xs mt-0.5" title="IT Security Framework Review"><span class="calendar-event-text">IT Security Framework Review</span></div>
                 </div>
               </div>
               <!-- Week 3 -->
@@ -4890,12 +4887,11 @@ RETURN c, o, r, p;</code></pre>
                   Wk 3 · 3–9 Oct</div>
                 <div class="p-2.5 rounded-lg bg-secondary-container/30 border border-primary/20">
                   <div class="font-code-sm text-code-sm text-primary font-semibold text-xs">05 Oct</div>
-                  <div class="font-body-sm text-body-sm text-on-surface text-xs mt-0.5">Vendor X Remediation Report
-                  </div>
+                  <div class="calendar-event-viewport font-body-sm text-body-sm text-on-surface text-xs mt-0.5" title="Vendor X Remediation Report"><span class="calendar-event-text">Vendor X Remediation Report</span></div>
                 </div>
                 <div class="p-2.5 rounded-lg bg-secondary-container/30 border border-primary/20">
                   <div class="font-code-sm text-code-sm text-primary font-semibold text-xs">08 Oct</div>
-                  <div class="font-body-sm text-body-sm text-on-surface text-xs mt-0.5">CERT-In Incident Register</div>
+                  <div class="calendar-event-viewport font-body-sm text-body-sm text-on-surface text-xs mt-0.5" title="CERT-In Incident Register"><span class="calendar-event-text">CERT-In Incident Register</span></div>
                 </div>
               </div>
               <!-- Week 4 -->
@@ -4905,13 +4901,11 @@ RETURN c, o, r, p;</code></pre>
                   Wk 4 · 10–17 Oct</div>
                 <div class="p-2.5 rounded-lg bg-secondary-container/30 border border-primary/20">
                   <div class="font-code-sm text-code-sm text-primary font-semibold text-xs">10 Oct</div>
-                  <div class="font-body-sm text-body-sm text-on-surface text-xs mt-0.5">Acme Corp MSA Annual Review
-                  </div>
+                  <div class="calendar-event-viewport font-body-sm text-body-sm text-on-surface text-xs mt-0.5" title="Acme Corp MSA Annual Review"><span class="calendar-event-text">Acme Corp MSA Annual Review</span></div>
                 </div>
                 <div class="p-2.5 rounded-lg bg-secondary-container/30 border border-primary/20">
                   <div class="font-code-sm text-code-sm text-primary font-semibold text-xs">15 Oct</div>
-                  <div class="font-body-sm text-body-sm text-on-surface text-xs mt-0.5">Data Processing Agreement Update
-                  </div>
+                  <div class="calendar-event-viewport font-body-sm text-body-sm text-on-surface text-xs mt-0.5" title="Data Processing Agreement Update"><span class="calendar-event-text">Data Processing Agreement Update</span></div>
                 </div>
               </div>
             </div>
@@ -5310,7 +5304,7 @@ RETURN c, o, r, p;</code></pre>
         <div class="p-[28px] w-full">
           <div class="flex flex-col w-full gap-space-lg">
             <!-- Header -->
-            <section class="flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+            <section class="page-header flex flex-col md:flex-row md:items-center justify-between gap-space-md">
               <div>
                 <h1 class="font-display-lg text-display-lg text-on-surface tracking-tight mt-1">Document Library</h1>
                 <p class="font-body-md text-body-md text-on-surface-variant">Manage contracts, policies, and regulatory
@@ -5336,26 +5330,26 @@ RETURN c, o, r, p;</code></pre>
                 <span
                   class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[20px]">search</span>
                 <input id="doc-search-input"
-                  class="w-full bg-surface-container-low border border-outline-variant/60 rounded-lg pl-10 pr-4 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary"
+                  class="w-full h-11 bg-surface-container-low border border-outline-variant/60 rounded-lg pl-10 pr-4 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary"
                   placeholder="Search documents..." type="text" />
               </div>
-              <div class="flex gap-2">
+              <div class="grid grid-cols-1 sm:grid-cols-3 md:flex gap-2">
                 <select id="doc-type-filter"
-                  class="bg-surface-container-low border border-outline-variant/60 rounded-lg px-3 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary">
+                  class="w-full md:w-auto h-11 bg-surface-container-low border border-outline-variant/60 rounded-lg px-3 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary">
                   <option value="all">All Types</option>
                   <option value="contract">Contract</option>
                   <option value="policy">Policy</option>
                   <option value="regulation">Regulation</option>
                 </select>
                 <select id="doc-status-filter"
-                  class="bg-surface-container-low border border-outline-variant/60 rounded-lg px-3 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary">
+                  class="w-full md:w-auto h-11 bg-surface-container-low border border-outline-variant/60 rounded-lg px-3 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary">
                   <option value="all">All Statuses</option>
                   <option value="active">Active</option>
                   <option value="draft">Draft</option>
                   <option value="expired">Expired</option>
                 </select>
                 <select id="doc-risk-filter"
-                  class="bg-surface-container-low border border-outline-variant/60 rounded-lg px-3 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary">
+                  class="w-full md:w-auto h-11 bg-surface-container-low border border-outline-variant/60 rounded-lg px-3 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary">
                   <option value="all">All Risks</option>
                   <option value="critical">Critical</option>
                   <option value="high">High</option>
@@ -5545,7 +5539,7 @@ RETURN c, o, r, p;</code></pre>
             <!-- Input Area -->
             <div class="p-4 bg-surface-container-lowest border-t border-outline-variant/40 flex flex-col gap-3">
               <!-- Suggested Prompts -->
-              <div class="flex gap-2 flex-wrap">
+              <div class="trace-suggestions flex gap-2 flex-wrap">
                 <button
                   class="shrink-0 px-3 py-1.5 bg-surface-container border border-outline-variant/50 rounded-full font-code-sm text-code-sm text-on-surface-variant hover:bg-surface-container-high transition-colors"
                   onclick="insertPrompt(this)">Summarize upcoming deadlines</button>
@@ -5562,15 +5556,15 @@ RETURN c, o, r, p;</code></pre>
 
               <div
                 class="relative flex items-center bg-surface-container-low border border-outline-variant/60 rounded-xl overflow-hidden focus-within:border-primary focus-within:ring-1 focus-within:ring-primary shadow-[inset_0_1px_2px_rgba(18,55,42,0.04)]">
-                <button id="trace-attach-btn"
-                  class="p-3 text-outline hover:text-primary transition-colors flex items-center justify-center">
+                <button id="trace-attach-btn" type="button" aria-label="Attach a file"
+                  class="m-1.5 w-10 h-10 shrink-0 text-outline hover:text-primary transition-colors flex items-center justify-center">
                   <span class="material-symbols-outlined text-[22px]">attach_file</span>
                 </button>
                 <input id="trace-input"
                   class="flex-1 bg-transparent border-none px-2 py-3 font-body-md text-on-surface focus:outline-none"
                   placeholder="Ask TRACE about a contract or policy..." type="text" />
-                <button id="trace-send-btn"
-                  class="m-1.5 p-2 bg-primary text-on-primary rounded-lg hover:bg-primary-container transition-colors flex items-center justify-center">
+                <button id="trace-send-btn" type="button" aria-label="Send message"
+                  class="m-1.5 w-10 h-10 shrink-0 bg-primary text-on-primary rounded-lg hover:bg-primary-container transition-colors flex items-center justify-center">
                   <span class="material-symbols-outlined text-[20px]">send</span>
                 </button>
               </div>
@@ -5662,11 +5656,11 @@ RETURN c, o, r, p;</code></pre>
                 <span
                   class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]">search</span>
                 <input
-                  class="w-full bg-surface-container-lowest border border-outline-variant/60 rounded-lg pl-9 pr-4 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary"
+                  class="w-full h-11 bg-surface-container-lowest border border-outline-variant/60 rounded-lg pl-9 pr-4 py-2 font-body-md text-on-surface focus:outline-none focus:border-primary"
                   placeholder="Search findings..." type="text" />
               </div>
-              <button
-                class="p-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant hover:bg-surface-container transition-colors">
+              <button type="button" aria-label="Filter findings"
+                class="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant hover:bg-surface-container transition-colors">
                 <span class="material-symbols-outlined text-[20px]">filter_list</span>
               </button>
             </div>
@@ -5722,7 +5716,7 @@ RETURN c, o, r, p;</code></pre>
                         <span class="w-3 h-3 rounded-full shrink-0" style="background:#ba1a1a"></span>
                         <span class="text-on-surface font-medium">Critical</span>
                       </div>
-                      <span class="font-code-sm text-code-sm font-bold text-on-surface">5 <span
+                      <span class="font-code-sm text-code-sm font-bold text-on-surface whitespace-nowrap shrink-0">5 <span
                           class="text-on-surface-variant font-normal">(30%)</span></span>
                     </div>
                     <div class="flex items-center justify-between gap-6">
@@ -5730,7 +5724,7 @@ RETURN c, o, r, p;</code></pre>
                         <span class="w-3 h-3 rounded-full shrink-0" style="background:#d97706"></span>
                         <span class="text-on-surface font-medium">High</span>
                       </div>
-                      <span class="font-code-sm text-code-sm font-bold text-on-surface">4 <span
+                      <span class="font-code-sm text-code-sm font-bold text-on-surface whitespace-nowrap shrink-0">4 <span
                           class="text-on-surface-variant font-normal">(25%)</span></span>
                     </div>
                     <div class="flex items-center justify-between gap-6">
@@ -5738,7 +5732,7 @@ RETURN c, o, r, p;</code></pre>
                         <span class="w-3 h-3 rounded-full shrink-0 bg-outline"></span>
                         <span class="text-on-surface font-medium">Medium</span>
                       </div>
-                      <span class="font-code-sm text-code-sm font-bold text-on-surface">5 <span
+                      <span class="font-code-sm text-code-sm font-bold text-on-surface whitespace-nowrap shrink-0">5 <span
                           class="text-on-surface-variant font-normal">(30%)</span></span>
                     </div>
                     <div class="flex items-center justify-between gap-6">
@@ -5746,7 +5740,7 @@ RETURN c, o, r, p;</code></pre>
                         <span class="w-3 h-3 rounded-full shrink-0 bg-primary"></span>
                         <span class="text-on-surface font-medium">Low</span>
                       </div>
-                      <span class="font-code-sm text-code-sm font-bold text-on-surface">2 <span
+                      <span class="font-code-sm text-code-sm font-bold text-on-surface whitespace-nowrap shrink-0">2 <span
                           class="text-on-surface-variant font-normal">(15%)</span></span>
                     </div>
                   </div>
@@ -5767,54 +5761,44 @@ RETURN c, o, r, p;</code></pre>
                 </div>
                 <div class="flex flex-col gap-3 pt-1">
                   <!-- Row 1 -->
-                  <div class="flex items-center gap-3">
-                    <div class="font-body-sm text-body-sm text-on-surface-variant w-44 shrink-0 truncate">CloudHost
-                      Infrastructure MSA</div>
-                    <div class="flex-1 h-7 bg-surface-container rounded overflow-hidden relative">
-                      <div class="h-full rounded bg-error/80 flex items-center px-2" style="width:85%">
-                        <span class="font-code-sm text-code-sm text-on-error font-semibold text-xs">8 clauses</span>
-                      </div>
+                  <div class="bar-row flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1">
+                    <div class="bar-label font-body-sm text-body-sm text-on-surface-variant w-full sm:w-52 shrink-0 truncate" title="CloudHost Infrastructure MSA">CloudHost Infrastructure MSA</div>
+                    <div class="flex-1 min-w-0 h-7 bg-surface-container rounded overflow-hidden">
+                      <div class="h-full rounded bg-error/80" style="width:85%"></div>
                     </div>
+                    <span class="w-[4.5rem] shrink-0 text-right whitespace-nowrap font-code-sm text-code-sm text-on-surface-variant font-semibold">8 clauses</span>
                   </div>
                   <!-- Row 2 -->
-                  <div class="flex items-center gap-3">
-                    <div class="font-body-sm text-body-sm text-on-surface-variant w-44 shrink-0 truncate">DPDP
-                      Compliance Policy v3</div>
-                    <div class="flex-1 h-7 bg-surface-container rounded overflow-hidden">
-                      <div class="h-full rounded flex items-center px-2" style="width:65%; background:#d97706">
-                        <span class="font-code-sm text-code-sm text-white font-semibold text-xs">6 clauses</span>
-                      </div>
+                  <div class="bar-row flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1">
+                    <div class="bar-label font-body-sm text-body-sm text-on-surface-variant w-full sm:w-52 shrink-0 truncate" title="DPDP Compliance Policy v3">DPDP Compliance Policy v3</div>
+                    <div class="flex-1 min-w-0 h-7 bg-surface-container rounded overflow-hidden">
+                      <div class="h-full rounded" style="width:65%; background:#d97706"></div>
                     </div>
+                    <span class="w-[4.5rem] shrink-0 text-right whitespace-nowrap font-code-sm text-code-sm text-on-surface-variant font-semibold">6 clauses</span>
                   </div>
                   <!-- Row 3 -->
-                  <div class="flex items-center gap-3">
-                    <div class="font-body-sm text-body-sm text-on-surface-variant w-44 shrink-0 truncate">Acme Corp MSA
+                  <div class="bar-row flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1">
+                    <div class="bar-label font-body-sm text-body-sm text-on-surface-variant w-full sm:w-52 shrink-0 truncate" title="Acme Corp MSA">Acme Corp MSA</div>
+                    <div class="flex-1 min-w-0 h-7 bg-surface-container rounded overflow-hidden">
+                      <div class="h-full rounded bg-outline" style="width:50%"></div>
                     </div>
-                    <div class="flex-1 h-7 bg-surface-container rounded overflow-hidden">
-                      <div class="h-full rounded bg-outline flex items-center px-2" style="width:50%">
-                        <span class="font-code-sm text-code-sm text-white font-semibold text-xs">5 clauses</span>
-                      </div>
-                    </div>
+                    <span class="w-[4.5rem] shrink-0 text-right whitespace-nowrap font-code-sm text-code-sm text-on-surface-variant font-semibold">5 clauses</span>
                   </div>
                   <!-- Row 4 -->
-                  <div class="flex items-center gap-3">
-                    <div class="font-body-sm text-body-sm text-on-surface-variant w-44 shrink-0 truncate">Vendor X NDA
+                  <div class="bar-row flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1">
+                    <div class="bar-label font-body-sm text-body-sm text-on-surface-variant w-full sm:w-52 shrink-0 truncate" title="Vendor X NDA">Vendor X NDA</div>
+                    <div class="flex-1 min-w-0 h-7 bg-surface-container rounded overflow-hidden">
+                      <div class="h-full rounded bg-outline" style="width:30%"></div>
                     </div>
-                    <div class="flex-1 h-7 bg-surface-container rounded overflow-hidden">
-                      <div class="h-full rounded bg-outline flex items-center px-2" style="width:30%">
-                        <span class="font-code-sm text-code-sm text-white font-semibold text-xs">3 clauses</span>
-                      </div>
-                    </div>
+                    <span class="w-[4.5rem] shrink-0 text-right whitespace-nowrap font-code-sm text-code-sm text-on-surface-variant font-semibold">3 clauses</span>
                   </div>
                   <!-- Row 5 -->
-                  <div class="flex items-center gap-3">
-                    <div class="font-body-sm text-body-sm text-on-surface-variant w-44 shrink-0 truncate">IT Security
-                      Framework v2</div>
-                    <div class="flex-1 h-7 bg-surface-container rounded overflow-hidden">
-                      <div class="h-full rounded bg-primary flex items-center px-2" style="width:20%">
-                        <span class="font-code-sm text-code-sm text-on-primary font-semibold text-xs">2 clauses</span>
-                      </div>
+                  <div class="bar-row flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1">
+                    <div class="bar-label font-body-sm text-body-sm text-on-surface-variant w-full sm:w-52 shrink-0 truncate" title="IT Security Framework v2">IT Security Framework v2</div>
+                    <div class="flex-1 min-w-0 h-7 bg-surface-container rounded overflow-hidden">
+                      <div class="h-full rounded bg-primary" style="width:20%"></div>
                     </div>
+                    <span class="w-[4.5rem] shrink-0 text-right whitespace-nowrap font-code-sm text-code-sm text-on-surface-variant font-semibold">2 clauses</span>
                   </div>
                 </div>
               </div>
@@ -5825,17 +5809,17 @@ RETURN c, o, r, p;</code></pre>
            ================================================ -->
             <div
               class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/30 mb-6 overflow-hidden">
-              <div class="flex items-center justify-between p-5 border-b border-outline-variant/30">
-                <div class="flex items-center gap-2">
+              <div class="findings-version-header flex items-center justify-between p-5 border-b border-outline-variant/30">
+                <div class="findings-version-title-group flex items-center gap-2">
                   <span class="material-symbols-outlined text-primary text-[20px]">difference</span>
-                  <div>
+                  <div class="findings-version-title">
                     <h3 class="font-title-lg text-title-lg text-on-surface font-semibold">Clause Changes from Previous
                       Policy Version</h3>
                     <p class="font-body-sm text-body-sm text-on-surface-variant">DPDP Compliance Policy — comparing v2
                       (Jan 2026) to v3 (Sep 2026)</p>
                   </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="findings-version-counts flex items-center gap-2 shrink-0">
                   <span
                     class="px-2.5 py-1 rounded-full bg-error-container text-error font-code-sm text-code-sm font-semibold">3
                     Removed</span>

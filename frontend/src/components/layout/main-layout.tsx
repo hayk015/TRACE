@@ -11,7 +11,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
       </div>
       <div className="flex flex-col flex-1 overflow-hidden">
         <Header />
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+        <main className="page-gutter mx-auto w-full max-w-[var(--container-width)] flex-1 overflow-y-auto py-5 md:py-8">
           {children}
         </main>
       </div>
