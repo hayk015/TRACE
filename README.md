@@ -571,6 +571,7 @@ Create two Vercel projects linked to the same repository:
 - Add production environment variables to both Vercel projects as listed below, then redeploy. Configure preview variables separately if previews need access to a backend.
 - Add the frontend production and preview origins to backend `FRONTEND_ORIGINS` as comma-separated exact origins. Avoid a broad origin regex in production.
 - Vercel functions have bounded execution time. Upload bytes go directly from the authenticated browser to Firebase Storage; the API then downloads and extracts the object synchronously. Keep document size reasonable and use a future external queue for longer workloads.
+- Pushing changes to the `main` branch automatically triggers a new Vercel deployment for the connected projects.
 
 ### Required Vercel Environment Variables
 
