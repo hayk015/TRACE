@@ -1,0 +1,93 @@
+name: trace-v2
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: trace-v2-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: trace
+      POSTGRES_USER: trace
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trace_local_password}
+    volumes:
+      - trace-v2-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trace -d trace"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  neo4j:
+    image: neo4j:5-community
+    container_name: trace-v2-neo4j
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-trace_graph_password}
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 768m
+      NEO4J_server_default__listen__address: 0.0.0.0
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - trace-v2-neo4j:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p '${NEO4J_PASSWORD:-trace_graph_password}' 'RETURN 1' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 8s
+      retries: 30
+
+  backend:
+    build: ./backend
+    container_name: trace-v2-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://trace:${POSTGRES_PASSWORD:-trace_local_password}@postgres:5432/trace
+      SECRET_KEY: ${SECRET_KEY:-replace-this-secret-with-a-long-random-value-before-deployment}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@trace.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-ChangeThisPassword123!}
+      ADMIN_NAME: ${ADMIN_NAME:-TRACE Administrator}
+      UPLOAD_DIR: /data/uploads
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-720}
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-trace_graph_password}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+    volumes:
+      - trace-v2-uploads:/data/uploads
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: /api/v1
+    container_name: trace-v2-frontend
+    restart: unless-stopped
+    environment:
+      BACKEND_API_URL: http://backend:8000/api/v1
+      NEXT_PUBLIC_API_URL: /api/v1
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  trace-v2-postgres:
+  trace-v2-neo4j:
+  trace-v2-uploads:
