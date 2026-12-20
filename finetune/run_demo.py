@@ -12,7 +12,7 @@ from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 MODEL_ID = "unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit"
-ADAPTER_DIR = "finetune/output/trace_llama3.1_lora_v3/final_adapter"
+ADAPTER_DIR = "finetune/output/trace_llama3.1_lora_v5/final_adapter"
 
 def load_v3():
     print("=" * 70)

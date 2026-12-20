@@ -1,4 +1,5 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import './fonts.css';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 
@@ -11,12 +12,16 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  themeColor: '#F9F8F6',
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang='en'>
-      <body className='min-h-screen bg-background antialiased'>
+      <body className='min-h-screen antialiased'>
         <AuthProvider>
           {children}
         </AuthProvider>

@@ -2,29 +2,25 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
+import { AppShell } from '@/components/layout/app-shell'
+import { TraceMark } from '@/components/ui/brand'
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
   const router = useRouter()
 
   useEffect(() => {
-    if (!loading && !user) {
-      router.replace('/login')
-    }
+    if (!loading && !user) router.replace('/login')
   }, [user, loading, router])
 
   if (loading) {
     return (
-      <div className='flex h-screen items-center justify-center bg-background'>
-        <div className='flex flex-col items-center gap-4'>
-          <div className='h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent' />
-          <p className='text-sm text-muted-foreground'>Loading TRACE...</p>
-        </div>
+      <div role="status" className="flex min-h-screen flex-col items-center justify-center gap-4 text-sm text-secondary">
+        <TraceMark size={64} animated />
+        Loading TRACE…
       </div>
     )
   }
-
   if (!user) return null
-
-  return <>{children}</>
+  return <AppShell>{children}</AppShell>
 }
