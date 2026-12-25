@@ -346,13 +346,13 @@ def _prompt(
     user_parts.append(f"WORKSPACE DATABASE SNAPSHOT:\n{build_workspace_snapshot()}")
     evidence_blocks: list[str] = []
     if evidence:
-        evidence_blocks.append(f"DOCUMENT EVIDENCE:\n{format_records(evidence, 6, 800)}")
+        evidence_blocks.append(f"DOCUMENT EVIDENCE:\n{format_records(evidence, 4, 450)}")
     if rules:
-        evidence_blocks.append(f"LEGAL RULE CONTEXT:\n{format_records(rules, 3, 600)}")
+        evidence_blocks.append(f"LEGAL RULE CONTEXT:\n{format_records(rules, 2, 350)}")
     if findings:
-        evidence_blocks.append(f"FINDING CONTEXT:\n{format_records(findings, 3, 600)}")
+        evidence_blocks.append(f"FINDING CONTEXT:\n{format_records(findings, 2, 350)}")
     if graph:
-        evidence_blocks.append(f"KNOWLEDGE GRAPH CONTEXT:\n{format_records(graph, 6, 400)}")
+        evidence_blocks.append(f"KNOWLEDGE GRAPH CONTEXT:\n{format_records(graph, 4, 250)}")
     if evidence_blocks:
         user_parts.append("<retrieved_evidence>\n" + "\n\n".join(evidence_blocks) + "\n</retrieved_evidence>")
 

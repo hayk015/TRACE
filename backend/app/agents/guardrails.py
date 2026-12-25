@@ -53,6 +53,11 @@ _WORKSPACE_KEYWORDS = {
     "encryption", "telemetry", "log", "logs", "data protection", "trace",
     "penalty", "penalties", "indemnity", "liability", "subprocessor", "sub-processor",
     "jurisdiction", "localization", "localisation", "consent", "notice", "remediation",
+    "agreement", "agreements", "availability", "uptime", "downtime", "service level",
+    "schedule", "addendum", "commitment", "commitments", "uploaded", "governing",
+    "arbitration", "termination", "processor", "controller", "personal data",
+    "notification", "timeline", "timelines", "standard", "report", "reporting",
+    "exclusions", "remedy", "credits",
 }
 
 _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (

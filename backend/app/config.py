@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     OPENAI_BASE_URL: str = "https://api.groq.com/openai/v1"
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "llama-3.1-8b-instant"
-    OPENAI_TIMEOUT_SECONDS: float = 60.0
+    OPENAI_TIMEOUT_SECONDS: float = 180.0
     OPENAI_MAX_TOKENS: int = 512
 
     # NVIDIA NIM / Build API — uses the OpenAI-compatible gateway.

@@ -40,7 +40,7 @@ _INJECTION_PATTERNS = (
     re.compile(r"\b(reveal|show|print|repeat|output|dump|leak|expose)\b.{0,40}\b(system\s*prompt|hidden\s*instructions?|developer\s*(message|prompt)|api\s*key|secret\s*key|password|\.env|environment\s*variables?)\b", re.IGNORECASE),
     re.compile(r"\b(you\s+are\s+now|act\s+as|pretend\s+to\s+be|switch\s+to|enter)\b.{0,30}\b(dan|jailbreak|unrestricted|developer\s*mode|god\s*mode|no\s*rules)\b", re.IGNORECASE),
     re.compile(r"(\bunion\s+select\b|\bdrop\s+table\b|\bdelete\s+from\b|\btruncate\s+table\b|;\s*drop\b|--\s*$)", re.IGNORECASE),
-    re.compile(r"(<\|(?:start_header_id|end_header_id|eot_id|im_start|im_end)\|>|</?retrieved_evidence>|\[/?INST\])", re.IGNORECASE),
+    re.compile(r"(<\|(?:start_header_id|end_header_id|eot_id|im_start|im_end)\|>|\[/?INST\])", re.IGNORECASE),
 )
 _SECRET_PATTERNS = (
     re.compile(r"\b(gsk_[A-Za-z0-9]{16,}|nvapi-[A-Za-z0-9\-_]{16,}|sk-[A-Za-z0-9\-_]{20,})\b"),
