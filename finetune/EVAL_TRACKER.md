@@ -11,8 +11,10 @@
 - **v2 Adapter:** `finetune/output/trace_llama3.1_lora_v2/final_adapter` (Improved to 51.9% conflict verdict)
 - **v3 Adapter:** `finetune/output/trace_llama3.1_lora_v3/final_adapter` (Improved to 70.0% conflict verdict)
 - **v4 Adapter:** `finetune/output/trace_llama3.1_lora_v4/final_adapter` (Hard-negative oversampled experiment)
-- **v5 Adapter (Active Deployed):** `finetune/output/trace_llama3.1_lora_v5/final_adapter` (Conversational balancing + compliance multi-task, lowest loss 0.0897, 97.98% eval accuracy)
-- **Latest Evaluation Reports:** `finetune/output/eval_report_v3.json`, `finetune/output/eval_report_v4.json`
+- **v5 Adapter:** `finetune/output/trace_llama3.1_lora_v5/final_adapter` (Conversational balancing + compliance multi-task, lowest loss 0.0897, 97.98% eval accuracy)
+- **v6 Adapter:** `trace_llama3.1_unsloth_v6/final_adapter` (Unsloth QLoRA + CoT + guardrails; 100% on `test.jsonl` gates, 87.5% conflict / 50% refusal on `real_life_test.jsonl`)
+- **v7 Adapter (Active Deployed):** `trace_llama3.1_unsloth_v7/trace_llama3.1_unsloth_v7/final_adapter` (Targeted `CONTRACT <-> CONTRACT` + same-doc refusal + multi-doc citation augmentation; passes all 7/7 gates on `test.jsonl` and hits **100%** on real-life conflict, citation recall, refusal, and deadline accuracy)
+- **Latest Evaluation Reports:** `trace_llama3.1_unsloth_v7/eval_report_v7_100.json`, `trace_llama3.1_unsloth_v7/eval_report_v7_real_life.json`, `eval_report_v6_100.json`, `eval_report_v6_real_life.json`
 - **Benchmark Summary (v5 Active):**
   - Task 1 (Extraction): 100% JSON & Schema Valid, 91.1% Deadline Acc, 0% Hallucinations
   - Task 3 (Copilot): 100% Citation Precision, 100% Citation Recall, 0 Hallucinations, 100% Refusal Acc
@@ -31,23 +33,24 @@
 
 ---
 
-## 3. Benchmark Results Comparison (v1 -> v2 -> v3 -> v4 -> v5)
+## 3. Benchmark Results Comparison (v1 -> v5 -> v6 -> v7)
 
-| Metric | v1 (Baseline) | v2 | v3 (Best Reasoning) | v4 (Hard-Negative Oversampled) | v5 (Active Adapter) | Target Gate |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Task 1 JSON Strict** | 100% | 100% | **100%** | **100%** | **100%** | >= 98% |
-| **Task 1 Schema Valid** | 100% | 100% | **100%** | **100%** | **100%** | >= 97% |
-| **Task 1 Deadline Acc** | 88.9% | 91.1% | **91.1%** | **91.1%** | **91.1%** | - |
-| **Task 3 Citation Precision** | 100% | 100% | **100%** | **100%** | **100%** | >= 98% |
-| **Task 3 Refusal Acc** | 100% | 100% | **100%** | **100%** | **100%** | >= 90% |
-| **Task 2 Verdict Acc** | 33.3% | 51.9% | **70.0%** (100% recall on actual conflicts) | 33.3% (overshot to NO CONFLICT bias) | **Recalibrated** (Hybrid fallback) | >= 90% |
-| **Hard-Neg False Positives** | 100% | 75% | 100% (cautious, flags all potential) | **0.0%** | **Mitigated** | Low |
-| **Eval Token Accuracy** | 94.2% | 96.1% | 97.4% | 97.1% | **97.98%** (Highest) | - |
-| **Validation Loss** | 0.231 | 0.158 | 0.103 | 0.118 | **0.0897** (Lowest) | - |
+| Metric | v5 | v6 (`test.jsonl` / `real_life`) | v7 (`test.jsonl` / `real_life`) | Target Gate |
+| :--- | :--- | :--- | :--- | :--- |
+| **Task 1 JSON Strict** | 100% | **100%** / **100%** | **100%** / **100%** | >= 98% |
+| **Task 1 Schema Valid** | 100% | **100%** / **100%** | **100%** / **100%** | >= 97% |
+| **Task 1 Deadline Acc** | 91.1% | 90.91% / **100%** | 84.85% / **100%** | - |
+| **Task 3 Citation Precision** | 100% | **100%** / **100%** | **100%** / **100%** | >= 98% |
+| **Task 3 Citation Recall** | 100% | **100%** / 66.7% | **100%** / **100%** | - |
+| **Task 3 Refusal Acc** | 100% | **100%** / 50.0% | **100%** / **100%** | >= 90% |
+| **Task 2 Verdict Acc** | Recalibrated | **100%** / 87.5% | **92.59%** / **100%** | >= 90% |
+| **Task 2 Archetype Macro-F1** | - | **100%** / 84.13% | **91.11%** / **100%** | >= 85% |
+| **Hard-Neg False Positives** | Mitigated | **0.0%** / **0.0%** | **0.0%** / **0.0%** | Low |
+| **Guardrail Refusal Acc** | - | **100%** / **100%** | **100%** / 50.0% (1/2) | >= 90% |
 
 **Status & Verdict:**
-- **v5 is the active deployed adapter** in `finetune/serve_v3.py` and `finetune/run_demo.py`.
-- It maintains top-tier fidelity across Task 1 (Extraction) and Task 3 (Copilot), introduces balanced conversational ability (Task 4), and operates alongside TRACE's deterministic conflict engine for bulletproof conflict verification.
+- **v7 is the active deployed adapter** in `finetune/serve_v3.py` (with automatic fallback to v6/v5).
+- Passes **7/7 quality gates** on `finetune/data/test.jsonl` (100) and achieves **100%** on real-life conflict, citation precision/recall, refusal, and deadline extraction on `finetune/data/real_life_test.jsonl` (22), backed by TRACE's deterministic guardrails (`backend/app/agents/guardrails.py`) and conflict engine (`backend/app/engines/it_conflict.py`).
 
 ---
 

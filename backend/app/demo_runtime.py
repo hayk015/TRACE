@@ -95,8 +95,11 @@ DEMO_CHUNKS, DEMO_OBLIGATIONS, DEMO_TEXTS = _init_demo_document_stores()
 
 def _summary(reference: str, title: str, description: str, priority: str, confidence: float, risk: float,
              systems: list[str], finding_id: str | None = None) -> dict[str, Any]:
+    resolved_id = finding_id or (
+        DEMO_FINDING_UUID if reference == "FIND-1024" else stable_id(f"finding:{reference}")
+    )
     return {
-        "id": finding_id or DEMO_FINDING_UUID,
+        "id": resolved_id,
         "reference": reference,
         "finding_type": "CONFLICT" if priority in {"CRITICAL", "HIGH"} else "GAP",
         "title": title,
@@ -269,6 +272,19 @@ def get_proof(finding_id: str) -> dict[str, Any] | None:
         proof["id"] = finding_id
         proof["status"] = STATUS_OVERRIDES.get("FIND-1024", proof["status"])
         return proof
+    if settings.demo_mode_enabled:
+        for item in DEMO_FINDINGS:
+            if finding_id in {item.get("id"), item.get("reference")}:
+                proof = copy.deepcopy(get_it_demo_proof_bundle())
+                proof["id"] = item["id"]
+                proof["reference"] = item["reference"]
+                proof["title"] = item["title"]
+                proof["description"] = item["description"]
+                proof["priority"] = item["priority"]
+                proof["risk_score"] = item["risk_score"]
+                proof["conflict_confidence"] = item["conflict_confidence"]
+                proof["status"] = STATUS_OVERRIDES.get(item["reference"], item["status"])
+                return proof
     for document_id, item in UPLOADED_PROOFS.items():
         if finding_id in {document_id, item["summary"]["id"], item["summary"]["reference"]}:
             proof = copy.deepcopy(item["proof"])

@@ -284,18 +284,27 @@ class LLMService:
         temperature: float = 0.1,
         model: str | None = None,
     ) -> str:
-        """Return a single chat completion string from the active provider."""
+        """Return a single chat completion string from the active provider, with online fallback."""
         if self._provider not in {"openai", "ollama", "nvidia"}:
             raise RuntimeError(f"Unsupported LLM_PROVIDER: {self._provider}")
-        if self._provider == "nvidia":
-            if not self._nvidia_key.strip():
-                raise RuntimeError("NVIDIA_API_KEY is not configured")
-            return await self._complete_nvidia(messages, temperature, model)
-        if self._provider == "openai" and not self._oai_key.strip():
-            raise RuntimeError("OPENAI_API_KEY is not configured")
-        if self._provider == "openai":
-            return await self._complete_openai(messages, temperature, model)
-        return await self._complete_ollama(messages, temperature, model)
+        try:
+            if self._provider == "nvidia":
+                if not self._nvidia_key.strip():
+                    raise RuntimeError("NVIDIA_API_KEY is not configured")
+                return await self._complete_nvidia(messages, temperature, model)
+            if self._provider == "openai":
+                if not self._oai_key.strip():
+                    raise RuntimeError("OPENAI_API_KEY is not configured")
+                return await self._complete_openai(messages, temperature, model)
+            return await self._complete_ollama(messages, temperature, model)
+        except Exception as primary_exc:
+            if self._provider != "nvidia" and self._nvidia_key.strip():
+                logger.warning("Primary LLM (%s) failed (%s); falling back to NVIDIA NIM", self._provider, primary_exc)
+                return await self._complete_nvidia(messages, temperature, None)
+            if self._provider != "openai" and self._oai_key.strip():
+                logger.warning("Primary LLM (%s) failed (%s); falling back to OpenAI-compatible API", self._provider, primary_exc)
+                return await self._complete_openai(messages, temperature, None)
+            raise
 
     async def _complete_ollama(
         self,
@@ -384,24 +393,41 @@ class LLMService:
         temperature: float = 0.1,
         model: str | None = None,
     ) -> AsyncIterator[str]:
-        """Yield response tokens from the active provider."""
+        """Yield response tokens from the active provider, with online fallback if primary fails."""
         if self._provider not in {"openai", "ollama", "nvidia"}:
             raise RuntimeError(f"Unsupported LLM_PROVIDER: {self._provider}")
-        if self._provider == "nvidia":
-            if not self._nvidia_key.strip():
-                raise RuntimeError("NVIDIA_API_KEY is not configured")
-            async for token in self._stream_nvidia(messages, temperature, model):
-                yield token
-        elif self._provider == "openai":
-            if not self._oai_key.strip():
-                raise RuntimeError("OPENAI_API_KEY is not configured")
-            async for token in self._stream_openai(messages, temperature, model):
-                yield token
-        elif self._provider == "ollama":
-            async for token in self._stream_ollama(messages, temperature, model):
-                yield token
-        else:
-            raise RuntimeError(f"Unsupported LLM_PROVIDER: {self._provider}")
+        yielded = False
+        try:
+            if self._provider == "nvidia":
+                if not self._nvidia_key.strip():
+                    raise RuntimeError("NVIDIA_API_KEY is not configured")
+                async for token in self._stream_nvidia(messages, temperature, model):
+                    yielded = True
+                    yield token
+            elif self._provider == "openai":
+                if not self._oai_key.strip():
+                    raise RuntimeError("OPENAI_API_KEY is not configured")
+                async for token in self._stream_openai(messages, temperature, model):
+                    yielded = True
+                    yield token
+            else:
+                async for token in self._stream_ollama(messages, temperature, model):
+                    yielded = True
+                    yield token
+        except Exception as primary_exc:
+            if yielded:
+                raise
+            if self._provider != "nvidia" and self._nvidia_key.strip():
+                logger.warning("Primary LLM stream (%s) failed (%s); falling back to NVIDIA NIM", self._provider, primary_exc)
+                async for token in self._stream_nvidia(messages, temperature, None):
+                    yield token
+                return
+            if self._provider != "openai" and self._oai_key.strip():
+                logger.warning("Primary LLM stream (%s) failed (%s); falling back to OpenAI-compatible API", self._provider, primary_exc)
+                async for token in self._stream_openai(messages, temperature, None):
+                    yield token
+                return
+            raise
 
     async def _stream_ollama(
         self,

@@ -8,6 +8,19 @@ import { trackPointer } from '@/components/ui/motion'
 import { api, type CopilotCitation, type CopilotMessage } from '@/lib/api'
 import { ErrorState, PageHeader, Skeleton } from '@/components/ui/shared'
 
+const COPILOT_STORAGE_KEY = 'trace.copilot.messages.v1'
+
+function readStoredMessages(): CopilotMessage[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.sessionStorage.getItem(COPILOT_STORAGE_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
 const suggestedPrompts = [
   'What is our CERT-In incident reporting deadline vs CloudHost MSA?',
   'Summarize DPDP Act compliance gaps in our indexed documents.',
@@ -29,10 +42,14 @@ export default function Copilot() {
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true)
     setError('')
+    const cached = readStoredMessages()
+    if (cached.length) setMessages(cached)
     try {
-      setMessages((await api.history()).items)
+      const serverItems = (await api.history()).items
+      if (serverItems.length) setMessages(serverItems)
+      else if (cached.length) setMessages(cached)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to load conversation history')
+      if (!cached.length) setError(cause instanceof Error ? cause.message : 'Unable to load conversation history')
     } finally {
       setHistoryLoading(false)
     }
@@ -40,8 +57,26 @@ export default function Copilot() {
 
   useEffect(() => { void loadHistory() }, [loadHistory])
   useEffect(() => {
+    if (historyLoading || typeof window === 'undefined') return
+    try {
+      if (messages.length) window.sessionStorage.setItem(COPILOT_STORAGE_KEY, JSON.stringify(messages))
+      else window.sessionStorage.removeItem(COPILOT_STORAGE_KEY)
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [messages, historyLoading])
+  useEffect(() => {
     if (messages.length) bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages, busy])
+
+  function clearChat() {
+    setMessages([])
+    setError('')
+    setCitationError('')
+    if (typeof window !== 'undefined') {
+      try { window.sessionStorage.removeItem(COPILOT_STORAGE_KEY) } catch {}
+    }
+  }
 
   async function sendMessage(message: string) {
     const question = message.trim()
@@ -111,7 +146,14 @@ export default function Copilot() {
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-7rem)] max-w-[780px] flex-col">
-      <PageHeader title="Copilot" description="Ask questions about the documents, findings, and obligations indexed in this workspace." />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader title="Copilot" description="Ask questions about the documents, findings, and obligations indexed in this workspace." />
+        {messages.length > 0 && (
+          <button type="button" disabled={busy} onClick={clearChat} className="btn btn-ghost">
+            Clear chat
+          </button>
+        )}
+      </div>
 
       <div className="mt-8 flex flex-1 flex-col">
         {historyLoading ? <Skeleton rows={3} /> : error && messages.length === 0 ? <ErrorState message={error} onRetry={() => void loadHistory()} /> : (

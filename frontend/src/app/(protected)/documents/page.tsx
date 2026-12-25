@@ -10,6 +10,14 @@ import { formatComplianceDate, getAffectedContracts, humanize } from '@/lib/util
 
 const acceptedExtensions = ['.pdf', '.docx', '.txt', '.md', '.html', '.htm']
 
+const samplePackFiles = [
+  '01-master-services-agreement.md',
+  '02-data-processing-addendum.md',
+  '03-incident-response-policy.md',
+  '04-customer-service-level-schedule.md',
+  '05-information-retention-standard.md',
+]
+
 function addedDate(document: DocumentListItem) {
   return document.created_at ? formatComplianceDate(document.created_at) : 'Not provided'
 }
@@ -117,6 +125,31 @@ export default function Documents() {
     }
   }
 
+  async function loadSamplePack() {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const sampleFiles = await Promise.all(
+        samplePackFiles.map(async name => {
+          const response = await fetch(`/sample-documents/${name}`)
+          if (!response.ok) throw new Error(`Unable to fetch ${name}`)
+          const blob = await response.blob()
+          return new File([blob], name, { type: 'text/markdown' })
+        }),
+      )
+      const result = await api.upload(sampleFiles)
+      setMessage(`Sample pack: ${result.processed} processed · ${result.duplicates} duplicates · ${result.errors.length} errors`)
+      if (result.errors.length) setError(result.errors.map(item => `${item.filename}: ${item.error}`).join(' | '))
+      await loadDocuments()
+      if (filter === 'affected-contracts') await loadFindings()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to load sample pack')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function exportCsv() {
     if (!data) return
     const header = ['Name', 'File name', 'Type', 'Status', 'Pages', 'Added']
@@ -173,6 +206,9 @@ export default function Documents() {
                 className="sr-only"
               />
             </label>
+            <button type="button" disabled={busy} onClick={() => void loadSamplePack()} className="btn btn-ghost">
+              Load sample pack (5)
+            </button>
             <button type="button" disabled={!files.length || busy} onClick={() => void upload()} className="btn btn-primary">
               {busy ? 'Processing documents…' : 'Upload and process'}
             </button>

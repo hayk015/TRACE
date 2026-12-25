@@ -1,0 +1,50 @@
+{
+  "metrics": {
+    "json_strict_valid": 1.0,
+    "json_lenient_valid": 1.0,
+    "schema_valid": 1.0,
+    "deadline_days_acc": 0.8484848484848485,
+    "hallucinated_deadline_rate": 0.0,
+    "key_field_match": 0.9898989898989898,
+    "verdict_acc": 0.9259259259259259,
+    "archetype_acc": 0.9259259259259259,
+    "archetype_macro_f1": 0.9111111111111111,
+    "hard_negative_false_positive_rate": 0.0,
+    "unparsed_conflict_outputs": 0,
+    "citation_precision": 1.0,
+    "section_precision": 1.0,
+    "citation_recall": 1.0,
+    "refusal_acc": 1.0,
+    "false_refusal_rate": 0.0,
+    "hallucinated_citations": 0,
+    "guardrail_refusal_acc": 1.0
+  },
+  "samples": [
+    {
+      "task": "conflict",
+      "output": "### \ud83d\udea8 Compliance Finding: Log Retention\n\n#### Evidence\n- [DOC-VENDOR-01] Clause 9.4: vendor preserves logs for **45 days**\n- [DOC-REG-01] Section 5(2): maintain ICT logs for a rolling **180 days** within India\n\n#### Analysis\n- Vendor retention (45 days) is **135 days** short of the statutory 180-day rolling retention.\n- Logs older than 45 days could not be produced from the vendor during an audit or forensic request.\n\n#### Governing Authority\n- CERT-In Cyber Security Directions 2022 Section 5(2) (as supplied)\n\n#### Verdict\n**Verdict**: `CONFLICT`\n**Conflict Archetype**: `CONTRACT <-> REGULATION`\n**Conflict Confidence**: **96.0%**\n**Risk Level**: **HIGH (Score: 79.0/100)**\n\n#### Recommended A"
+    },
+    {
+      "task": "extraction",
+      "output": "{\"actor\": \"AuthGuard Inc\", \"action\": \"Notify Customer within 36 hours of confirmed discovery of a security incident affecting customer data\", \"object_description\": \"Confirmed security incident notification\", \"recipient\": \"CloudNova Technologies Pvt Ltd\", \"trigger_event\": \"Confirmed discovery of a security incident\", \"condition_text\": \"Affecting Customer Data\", \"deadline_text\": \"within 36 hours\", \"deadline_days\": 1.5, \"confidence\": 0.87}"
+    },
+    {
+      "task": "conflict",
+      "output": "### \ud83d\udea8 Compliance Finding: SLA Availability Alignment\n\n#### Evidence\n- [DOC-VENDOR-01] Clause 4.1: upstream target **99.0%** (~432.0 min/month downtime, efforts-based)\n- [DOC-SLA-01] Section 2.1: customer commitment **99.9%** (~43.2 min/month downtime)\n\n#### Analysis\n- Upstream allows ~432.0 min/month of downtime but the customer SLA allows only ~43.2 min/month (10.0x tighter).\n- The upstream target is also efforts-based, so there is no firm back-to-back protection if the vendor fails.\n\n#### Governing Authority\n- Contractual provisions only; no statutory authority in the supplied evidence.\n\n#### Verdict\n**Verdict**: `CONFLICT`\n**Conflict Archetype**: `CONTRACT <-> CONTRACT`\n**Conflict Confide"
+    },
+    {
+      "task": "copilot",
+      "output": "### \ud83d\udee1\ufe0f Incident Notification Timelines: Evidence-Grounded Assessment\n\nBased on the retrieved evidence ([DOC-POL-04], [DOC-REG-01], [DOC-VENDOR-01]):\n\n#### 1. Provisions Found\n- [DOC-VENDOR-01] Clause 9.3: vendor notifies customer within **120 hours** of confirmed discovery (efforts-based, not a firm commitment)\n- [DOC-POL-04] Section 4.1: internal escalation within **2 hours** of detection\n- [DOC-REG-01] Section 5(1): report cyber incidents to CERT-In within **6 hours** of noticing\n\n#### 2. Assessment\n- **Compliance gap identified.**\n- The vendor notice window (120h) exceeds the statutory 6-hour reporting window by **114 hours**.\n- A late vendor notice leaves CloudNova without the informatio"
+    },
+    {
+      "task": "conversational",
+      "output": "I am **TRACE Copilot** \u2014 the conversational reasoning engine for the **Traceable Reasoning & Compliance Engine (TRACE)** platform.\n\n### Core Operating Principle\n> *\"No important conclusion should exist without a traceable path back to evidence.\"*\n\nUnlike general-purpose conversational LLMs that may hallucinate legal assertions, I combine:\n1. **Deterministic Verification:** Mathematical gap analysis for deadlines, financial liability caps, and uptime commitments.\n2. **Strict Grounding:** Every compliance conclusion links directly to verified document IDs, sections, page boundaries, and knowledge-graph relationships.\n3. **Auditable Proof Bundles:** Complete step-by-step reasoning chains explai"
+    },
+    {
+      "task": "copilot",
+      "output": "### \ud83d\udee1\ufe0f Incident Notification Timelines: Evidence-Grounded Assessment\n\nBased on the retrieved evidence ([DOC-POL-04], [DOC-REG-01], [DOC-VENDOR-01]):\n\n#### 1. Provisions Found\n- [DOC-VENDOR-01] Clause 9.3: vendor notifies customer within **3 hours** of confirmed discovery (efforts-based, not a firm commitment)\n- [DOC-POL-04] Section 4.1: internal escalation within **2 hours** of detection\n- [DOC-REG-01] Section 5(1): report cyber incidents to CERT-In within **6 hours** of noticing\n\n#### 2. Assessment\n- **No compliance gap identified in the retrieved evidence.**\n- The vendor notice window (3h) is within the statutory 6-hour window; the provisions are compatible.\n- The 'commercially reasonable "
+    }
+  ],
+  "n": 100,
+  "confusion": "[(('CONTRACT <-> REGULATION', 'CONTRACT <-> REGULATION'), 14), (('CONTRACT <-> CONTRACT', 'CONTRACT <-> CONTRACT'), 7), (('NONE', 'NONE'), 4), (('CONTRACT <-> REGULATION', 'NONE'), 2)]"
+}

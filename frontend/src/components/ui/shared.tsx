@@ -257,7 +257,7 @@ export function DataTable<Row>({
               </thead>
               <tbody className="divide-y divide-border">
                 {visibleRows.map((row, rowIndex) => (
-                  <tr key={getRowId(row)} className="row-hover animate-rise" style={{ animationDelay: `${Math.min(rowIndex, 9) * 40}ms` }}>
+                  <tr key={`${getRowId(row)}-${rowIndex}`} className="row-hover animate-rise" style={{ animationDelay: `${Math.min(rowIndex, 9) * 40}ms` }}>
                     {columns.map(column => <td key={column.key} className="px-5 py-4 align-top text-foreground">{column.render ? column.render(row) : column.value(row)}</td>)}
                   </tr>
                 ))}
@@ -266,7 +266,7 @@ export function DataTable<Row>({
           </div>
           <div className="divide-y divide-border md:hidden">
             {visibleRows.map((row, rowIndex) => (
-              <article key={getRowId(row)} className="animate-rise space-y-3 p-4" style={{ animationDelay: `${Math.min(rowIndex, 9) * 40}ms` }}>
+              <article key={`${getRowId(row)}-${rowIndex}`} className="animate-rise space-y-3 p-4" style={{ animationDelay: `${Math.min(rowIndex, 9) * 40}ms` }}>
                 {columns.map((column, index) => (
                   <div key={column.key} className={index === 0 ? 'font-medium text-foreground' : 'flex items-start justify-between gap-4 text-sm'}>
                     {index > 0 && <span className="shrink-0 text-secondary">{column.header}</span>}

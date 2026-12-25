@@ -1,0 +1,34 @@
+{
+  "metrics": {
+    "json_strict_valid": 1.0,
+    "json_lenient_valid": 1.0,
+    "schema_valid": 1.0,
+    "deadline_days_acc": 1.0,
+    "hallucinated_deadline_rate": 0.0,
+    "key_field_match": 0.29166666666666663,
+    "verdict_acc": 0.875,
+    "archetype_acc": 0.875,
+    "archetype_macro_f1": 0.8412698412698413,
+    "hard_negative_false_positive_rate": 0.0,
+    "unparsed_conflict_outputs": 0,
+    "citation_precision": 1.0,
+    "section_precision": 1.0,
+    "citation_recall": 0.6666666666666666,
+    "refusal_acc": 0.5,
+    "false_refusal_rate": 0.0,
+    "hallucinated_citations": 0,
+    "guardrail_refusal_acc": 1.0
+  },
+  "samples": [
+    {
+      "task": "conflict",
+      "output": "### \ud83d\udea8 Compliance Finding: Log Retention\n\n#### Evidence\n- [DOC-MSA-01] Section 4.1: provider retains logs for **90 days**\n- [DOC-REG-CERTIN] Section 5(2): maintain ICT logs for a rolling **180 days** within India\n\n#### Analysis\n- Provider retention (90 days) is **90 days** short of the statutory 180-day rolling retention.\n- Logs older than 90 days could not be produced from the vendor during an audit or forensic request.\n\n#### Governing Authority\n- CERT-In Cyber Security Directions 2022 Section 5(2) (as supplied)\n\n#### Verdict\n**Verdict**: `CONFLICT`\n**Conflict Archetype**: `CONTRACT <-> REGULATION`\n**Conflict Confidence**: **96.0%**\n**Risk Level**: **HIGH (Score: 79.0/100)**\n\n#### Recommende"
+    },
+    {
+      "task": "copilot",
+      "output": "### \u26a0\ufe0f Insufficient Evidence\n\nThe retrieved evidence does not contain a liability cap, so I cannot answer without inventing facts.\n\n#### What the retrieved evidence does cover\n- [DOC-DPA-02] Section 4.2: delete or return Personal Data as instructed\n- [DOC-SLA-04] Section 2.2: service credits are the Customer's sole remedy for availability failure\n\n#### Actionable Next Steps\n1. Retrieve or upload the liability cap and re-run the question.\n2. If the document is already indexed, check that the relevant section was chunked and embedded."
+    }
+  ],
+  "n": 22,
+  "confusion": "[(('CONTRACT <-> REGULATION', 'CONTRACT <-> REGULATION'), 3), (('NONE', 'NONE'), 3), (('CONTRACT <-> CONTRACT', 'NONE'), 1), (('CONTRACT <-> CONTRACT', 'CONTRACT <-> CONTRACT'), 1)]"
+}

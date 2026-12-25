@@ -7,8 +7,18 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function formatDate(date: Date | string) {
-  return format(new Date(date), "MMM d, yyyy")
+function parseSafeDate(date?: Date | string | null): Date | null {
+  if (!date) return null
+  if (date instanceof Date) return isValid(date) ? date : null
+  const iso = parseISO(date)
+  if (isValid(iso)) return iso
+  const fallback = new Date(date)
+  return isValid(fallback) ? fallback : null
+}
+
+export function formatDate(date?: Date | string | null) {
+  const parsed = parseSafeDate(date)
+  return parsed ? format(parsed, "MMM d, yyyy") : 'Date not provided'
 }
 
 export function formatComplianceDate(date: Date | string) {
@@ -16,8 +26,9 @@ export function formatComplianceDate(date: Date | string) {
   return isValid(parsed) ? format(parsed, "d MMM yyyy") : 'Date not provided'
 }
 
-export function formatRelativeTime(date: Date | string) {
-  return formatDistanceToNow(new Date(date), { addSuffix: true })
+export function formatRelativeTime(date?: Date | string | null) {
+  const parsed = parseSafeDate(date)
+  return parsed ? formatDistanceToNow(parsed, { addSuffix: true }) : 'Recent'
 }
 
 let todayOverride: Date | null = null
