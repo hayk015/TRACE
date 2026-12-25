@@ -43,7 +43,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (active) setUser(null)
         return
       }
-      const token = localStorage.getItem('trace_token')
+      // Clean up any legacy sensitive data previously stored in localStorage
+      localStorage.removeItem('trace_current_user')
+      localStorage.removeItem('trace_token')
+      const token = sessionStorage.getItem('trace_token')
       if (!token) {
         if (active) setUser(null)
         return
@@ -52,14 +55,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (!response.ok) {
-        localStorage.removeItem('trace_token')
-        localStorage.removeItem('trace_current_user')
+        sessionStorage.removeItem('trace_token')
         if (active) setUser(null)
         return
       }
       const verifiedUser = await response.json() as UserProfile
       if (active) setUser(verifiedUser)
-      localStorage.setItem('trace_current_user', JSON.stringify(verifiedUser))
     }
 
     const initializeAuth = async () => {
@@ -74,7 +75,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (!active) return
           if (!firebaseUser) {
             setUser(null)
-            localStorage.removeItem('trace_current_user')
           } else {
             const mapped: UserProfile = {
               uid: firebaseUser.uid,
@@ -83,7 +83,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               role: 'ANALYST',
             }
             setUser(mapped)
-            localStorage.setItem('trace_current_user', JSON.stringify(mapped))
           }
           setLoading(false)
         })
@@ -115,8 +114,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         full_name: firebaseUser.displayName || email.split('@')[0],
         role: 'ANALYST',
       }
+      sessionStorage.removeItem('trace_token')
       localStorage.removeItem('trace_token')
-      localStorage.setItem('trace_current_user', JSON.stringify(mappedUser))
+      localStorage.removeItem('trace_current_user')
       const syncRes = await fetch(`${API_BASE}/firebase/auth/sync`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -145,20 +145,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const data = await res.json()
     if (data.access_token) {
-      localStorage.setItem('trace_token', data.access_token)
+      sessionStorage.setItem('trace_token', data.access_token)
       const meRes = await fetch(`${API_BASE}/auth/me`, {
         headers: { Authorization: `Bearer ${data.access_token}` },
       })
       if (meRes.ok) {
         const meData = await meRes.json() as UserProfile
-        localStorage.setItem('trace_current_user', JSON.stringify(meData))
         setUser(meData)
         return
       }
     }
     const fallbackUser: UserProfile = { email, full_name: email.split('@')[0], role: 'ANALYST' }
     setUser(fallbackUser)
-    localStorage.setItem('trace_current_user', JSON.stringify(fallbackUser))
   }
 
   const register = async (fullName: string, email: string, password: string, role = 'ANALYST') => {
@@ -171,8 +169,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         full_name: fullName || email.split('@')[0],
         role,
       }
+      sessionStorage.removeItem('trace_token')
       localStorage.removeItem('trace_token')
-      localStorage.setItem('trace_current_user', JSON.stringify(mappedUser))
+      localStorage.removeItem('trace_current_user')
       const syncRes = await fetch(`${API_BASE}/firebase/auth/sync`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -202,6 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const logout = async () => {
+    sessionStorage.removeItem('trace_token')
     localStorage.removeItem('trace_token')
     localStorage.removeItem('trace_current_user')
     setUser(null)

@@ -306,7 +306,7 @@ async function getAuthHeader(): Promise<string | null> {
     // Fallback to demo JWT
   }
   if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'false') {
-    const token = localStorage.getItem('trace_token')
+    const token = sessionStorage.getItem('trace_token')
     if (token) return `Bearer ${token}`
   }
   return null

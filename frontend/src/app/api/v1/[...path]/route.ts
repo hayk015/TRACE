@@ -99,10 +99,24 @@ async function tryProxyToBackend(req: Request, endpoint: string, preloadedBody?:
 
     const responseHeaders = new Headers();
     res.headers.forEach((val, key) => {
-      if (!["content-encoding", "content-length", "transfer-encoding", "connection"].includes(key.toLowerCase())) {
+      const lowerKey = key.toLowerCase();
+      if (
+        ![
+          "content-encoding",
+          "content-length",
+          "transfer-encoding",
+          "connection",
+          "access-control-allow-origin",
+          "access-control-allow-headers",
+        ].includes(lowerKey)
+      ) {
         responseHeaders.set(key, val);
       }
     });
+    responseHeaders.set("X-Content-Type-Options", "nosniff");
+    if (!responseHeaders.has("Cache-Control")) {
+      responseHeaders.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    }
 
     return new Response(res.body, {
       status: res.status,
@@ -684,13 +698,46 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   return Response.json({ detail: `Route PATCH /api/v1/${subpath} not found` }, { status: 404 });
 }
 
-export async function OPTIONS() {
+function getAllowedCorsOrigin(req: Request): string | null {
+  const origin = req.headers.get("origin");
+  if (!origin) return null;
+
+  const allowed = new Set<string>([
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+  ]);
+  if (process.env.NEXT_PUBLIC_APP_URL) {
+    allowed.add(process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, ""));
+  }
+  if (process.env.VERCEL_URL) {
+    allowed.add(`https://${process.env.VERCEL_URL.replace(/\/$/, "")}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    allowed.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.replace(/\/$/, "")}`);
+  }
+  try {
+    allowed.add(new URL(req.url).origin);
+  } catch {
+    // Ignore malformed request URL
+  }
+
+  return allowed.has(origin) ? origin : null;
+}
+
+export async function OPTIONS(req: Request) {
+  const allowedOrigin = getAllowedCorsOrigin(req);
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "X-Content-Type-Options": "nosniff",
+    "Vary": "Origin",
+  };
+  if (allowedOrigin) {
+    headers["Access-Control-Allow-Origin"] = allowedOrigin;
+  }
+
   return new Response(null, {
     status: 204,
-    headers: {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "*",
-    },
+    headers,
   });
 }

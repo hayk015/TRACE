@@ -84,10 +84,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (dropEmail) dropEmail.textContent = user.email || '';
   }
 
-  // Restore saved user if already logged in
+  // Clean up any legacy sensitive data from localStorage
   try {
-    const savedUser = JSON.parse(window.localStorage.getItem('trace_current_user') || 'null');
-    if (savedUser) updateProfileDisplay(savedUser);
+    window.localStorage.removeItem('trace_current_user');
+    window.localStorage.removeItem('trace_token');
   } catch (_) { }
 
   function completeLogin() {
@@ -207,7 +207,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (logoutBtn) {
     logoutBtn.addEventListener('click', (e) => {
       e.preventDefault();
+      window.sessionStorage.removeItem('trace_token');
       window.localStorage.removeItem('trace_token');
+      window.localStorage.removeItem('trace_current_user');
       const profileDrop = document.getElementById('profile-dropdown');
       if (profileDrop) profileDrop.classList.add('hidden');
       if (appShell) appShell.style.display = 'none';
@@ -2875,7 +2877,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const token = window.parent !== window && window.parent.TRACE_getAuthToken
           ? await window.parent.TRACE_getAuthToken()
-          : window.localStorage.getItem('trace_token');
+          : window.sessionStorage.getItem('trace_token');
         if (token) headers.Authorization = `Bearer ${token}`;
       } catch (_) { }
     }
@@ -3170,7 +3172,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const body = new URLSearchParams({ username: email, password });
       const response = await request('/auth/login', { method: 'POST', body });
       if (response && response.access_token) {
-        window.localStorage.setItem('trace_token', response.access_token);
+        window.sessionStorage.setItem('trace_token', response.access_token);
         let userData = null;
         try {
           userData = await request('/auth/me', {
@@ -3178,7 +3180,6 @@ document.addEventListener('DOMContentLoaded', () => {
           });
         } catch (_) { }
         if (!userData) throw new Error('The TRACE API could not verify this account.');
-        window.localStorage.setItem('trace_current_user', JSON.stringify(userData));
         return { success: true, user: userData };
       }
     } catch (error) {
