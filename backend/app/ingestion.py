@@ -62,7 +62,7 @@ def extract_text(source: str | Path | bytes, filename: str | None = None) -> str
         except Exception as exc:
             raise RuntimeError(f"DOCX text extraction failed: {exc}") from exc
     text = content.decode("utf-8", errors="replace").strip()
-    if suffix == ".html":
+    if suffix in {".html", ".htm"}:
         parser = _HTMLTextExtractor()
         parser.feed(text)
         text = " ".join(parser.parts).strip()

@@ -56,7 +56,25 @@ export default function GraphPage() {
 
   useEffect(() => { void load() }, [load])
 
-  const allNodes = useMemo(() => graph?.nodes ?? [], [graph])
+  const allNodes = useMemo(() => {
+    const seen = new Set<string>()
+    return (graph?.nodes ?? []).filter(node => {
+      if (!node.id || seen.has(node.id)) return false
+      seen.add(node.id)
+      return true
+    })
+  }, [graph])
+  const allNodeIds = useMemo(() => new Set(allNodes.map(node => node.id)), [allNodes])
+  const allEdges = useMemo(() => {
+    const seen = new Set<string>()
+    return (graph?.edges ?? []).filter(edge => {
+      if (!allNodeIds.has(edge.source) || !allNodeIds.has(edge.target)) return false
+      const key = `${edge.source}\0${edge.target}\0${edge.label}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }, [allNodeIds, graph])
   const types = useMemo(() => [...new Set(allNodes.map(node => node.type))].sort(), [allNodes])
   const typeCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -69,7 +87,7 @@ export default function GraphPage() {
     && (!query || `${node.label} ${node.type}`.toLowerCase().includes(query)),
   ), [allNodes, query, typeFilter])
   const visibleIds = useMemo(() => new Set(visibleNodes.map(node => node.id)), [visibleNodes])
-  const edges = (graph?.edges ?? []).filter(edge => visibleIds.has(edge.source) && visibleIds.has(edge.target))
+  const edges = allEdges.filter(edge => visibleIds.has(edge.source) && visibleIds.has(edge.target))
   const { width: canvasWidth, height: canvasHeight, positions } = useMemo(
     () => layoutGraph(visibleNodes, edges),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,11 +132,11 @@ export default function GraphPage() {
   }
   const stopPan = () => { drag.current = null }
   const selectedNode = selected ? allNodes.find(node => node.id === selected.id) ?? null : null
-  const connectedEdges = selected ? (graph?.edges ?? []).filter(edge => edge.source === selected.id || edge.target === selected.id) : []
+  const connectedEdges = selected ? allEdges.filter(edge => edge.source === selected.id || edge.target === selected.id) : []
   const selectedDocumentId = selectedNode?.id.startsWith('doc:')
     ? selectedNode.id.slice(4)
     : selectedNode
-      ? graph?.edges.find(edge => edge.target === selectedNode.id && edge.source.startsWith('doc:'))?.source.slice(4)
+      ? allEdges.find(edge => edge.target === selectedNode.id && edge.source.startsWith('doc:'))?.source.slice(4)
       : undefined
   const selectedClauseId = selectedNode?.id.startsWith('clause:') ? selectedNode.id.slice(7) : undefined
 
@@ -152,7 +170,7 @@ export default function GraphPage() {
               <span className="graph-stat-icon"><GitBranch size={18} aria-hidden="true" /></span>
               <span className="min-w-0">
                 <span className="graph-stat-label">Relationships</span>
-                <span className="graph-stat-value">{graph.edges.length.toLocaleString()}</span>
+                <span className="graph-stat-value">{allEdges.length.toLocaleString()}</span>
               </span>
               <span className="graph-stat-detail">Connections in this workspace</span>
             </div>
@@ -279,13 +297,12 @@ export default function GraphPage() {
                               <circle r={15} fill={nodeColor(node.type)} stroke={marked ? 'var(--focus)' : 'var(--paper)'} strokeWidth={marked ? 4 : 3} />
                             )}
                           </g>
-                          <g textAnchor="middle" paintOrder="stroke" stroke="var(--porcelain)" strokeWidth="5" strokeLinejoin="round" className="graph-label">
+                          <g aria-hidden="true" textAnchor="middle" paintOrder="stroke" stroke="var(--porcelain)" strokeWidth="5" strokeLinejoin="round" className="graph-label">
                             <text y="42" fontSize="13" fontWeight="600" fill="var(--text)">
                               {node.label.length > 28 ? `${node.label.slice(0, 26)}…` : node.label}
                             </text>
                             <text y="59" fontSize="11" fontWeight="500" letterSpacing=".06em" fill="var(--text-secondary)">{humanize(node.type).toUpperCase()}</text>
                           </g>
-                          <title>{label}</title>
                         </g>
                       </g>
                     )

@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     NEO4J_PASSWORD: str = ""
     NEO4J_DATABASE: str = "neo4j"
     
-    SECRET_KEY: str = "trace-default-secret-key-32-chars-long"
+    SECRET_KEY: str = ""
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     
@@ -53,9 +53,9 @@ class Settings(BaseSettings):
     LEGAL_SOURCE_DIRS: str = "./data/legal_sources"
     TESSERACT_CMD: str | None = None
     AUTO_CREATE_SCHEMA: bool = False
-    DEMO_MODE: bool = True
+    DEMO_MODE: bool = False
     DEMO_LOGIN_EMAIL: str = "demo@trace.ai"
-    DEMO_LOGIN_PASSWORD: str = "trace2026"
+    DEMO_LOGIN_PASSWORD: str = ""
     UPLOAD_DIR: str = "./uploads"
     # Comma-separated browser origins. Keep local defaults for development;
     # production deployments should set this to the Vercel URL.

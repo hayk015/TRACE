@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
+from app.dependencies import get_current_user, require_role
+from app.models.user import User, UserRole
 from app.demo_runtime import get_proof, list_findings as list_runtime_findings, update_runtime_finding_status
 from app.models.finding import Finding, FindingStatus, FindingType
 from app.schemas.finding import FindingListResponse, FindingResponse, ProofBundle
@@ -22,6 +24,7 @@ async def list_findings(
     status: Optional[FindingStatus] = None,
     finding_type: Optional[FindingType] = None,
     db: Optional[AsyncSession] = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     runtime_items = list_runtime_findings()
     db_items: list[Finding] = []
@@ -55,7 +58,7 @@ async def list_findings(
 
 
 @router.get("/{id}")
-async def get_finding(id: str, db: Optional[AsyncSession] = Depends(get_db)):
+async def get_finding(id: str, db: Optional[AsyncSession] = Depends(get_db), _user: User = Depends(get_current_user)):
     runtime_proof = get_proof(id)
     if runtime_proof:
         return runtime_proof
@@ -78,7 +81,12 @@ async def get_finding(id: str, db: Optional[AsyncSession] = Depends(get_db)):
 
 
 @router.patch("/{id}/status", response_model=FindingResponse)
-async def update_finding_status(id: str, status: FindingStatus, db: Optional[AsyncSession] = Depends(get_db)):
+async def update_finding_status(
+    id: str,
+    status: FindingStatus,
+    db: Optional[AsyncSession] = Depends(get_db),
+    _user: User = Depends(require_role(UserRole.ANALYST)),
+):
     runtime_finding = update_runtime_finding_status(id, status.value)
     if runtime_finding:
         return runtime_finding

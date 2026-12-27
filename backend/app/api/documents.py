@@ -27,10 +27,9 @@ from app.models.obligation import Obligation, ObligationStatus
 from app.models.risk import RiskAssessment, RiskLevel
 from app.schemas.document import DocumentListResponse, DocumentResponse, DocumentChunkResponse
 from app.schemas.obligation import ObligationResponse
-from app.dependencies import get_optional_current_user
-from app.models.user import User
+from app.dependencies import get_current_user, oauth2_scheme, require_role
+from app.models.user import User, UserRole
 from app.neo4j_service import sync_uploaded_document
-from app.dependencies import oauth2_scheme
 from app.firebase_service import download_document_from_storage, verify_firebase_id_token
 
 router = APIRouter()
@@ -75,7 +74,7 @@ def _merge_documents(db_documents: list[Document]) -> list[dict | Document]:
 async def list_documents_endpoint(
     skip: int = 0, limit: int = 20,
     db: Optional[AsyncSession] = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     """List seeded demo documents plus documents uploaded during the session."""
     db_documents: list[Document] = []
@@ -93,7 +92,7 @@ async def list_documents_endpoint(
 
 
 @router.get("/{id}", response_model=DocumentResponse)
-async def get_document_endpoint(id: str, db: Optional[AsyncSession] = Depends(get_db), current_user: Optional[User] = Depends(get_optional_current_user)):
+async def get_document_endpoint(id: str, db: Optional[AsyncSession] = Depends(get_db), current_user: User = Depends(get_current_user)):
     runtime_document = get_document(id)
     if runtime_document:
         return runtime_document
@@ -265,13 +264,15 @@ async def _process_database_document(
 
 @router.post("/upload", response_model=DocumentResponse)
 async def upload_document(
-    file: UploadFile = File(...), db: Optional[AsyncSession] = Depends(get_db), current_user: Optional[User] = Depends(get_optional_current_user),
+    file: UploadFile = File(...),
+    db: Optional[AsyncSession] = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.ANALYST)),
 ):
     if not settings.demo_mode_enabled:
         raise HTTPException(status_code=400, detail="Production uploads must use authenticated Firebase Storage.")
     filename = _safe_filename(file.filename)
     suffix = Path(filename).suffix.lower()
-    if suffix not in {".pdf", ".docx", ".txt", ".md", ".html"}:
+    if suffix not in {".pdf", ".docx", ".txt", ".md", ".html", ".htm"}:
         raise HTTPException(status_code=400, detail="Upload a PDF, DOCX, TXT, Markdown, or HTML document.")
     content = await file.read()
     if len(content) > 25 * 1024 * 1024:
@@ -317,7 +318,7 @@ async def upload_document_from_storage(
     payload: StorageDocumentUpload,
     token: str | None = Depends(oauth2_scheme),
     db: Optional[AsyncSession] = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: Optional[User] = Depends(get_current_user),
 ):
     if not token:
         raise HTTPException(status_code=401, detail="A Firebase ID token is required.")
@@ -330,7 +331,7 @@ async def upload_document_from_storage(
         raise HTTPException(status_code=401, detail="Firebase ID token could not be verified.") from exc
 
     filename = _safe_filename(payload.filename)
-    if Path(filename).suffix.lower() not in {".pdf", ".docx", ".txt", ".md", ".html"}:
+    if Path(filename).suffix.lower() not in {".pdf", ".docx", ".txt", ".md", ".html", ".htm"}:
         raise HTTPException(status_code=400, detail="Upload a PDF, DOCX, TXT, Markdown, or HTML document.")
     try:
         content = await asyncio.to_thread(download_document_from_storage, payload.storage_path, claims["uid"])
@@ -382,12 +383,12 @@ async def _process_runtime_document(document_id: str, content: bytes, filename: 
 
 
 @router.post("/scan", response_model=dict)
-async def scan_documents():
+async def scan_documents(_user: User = Depends(require_role(UserRole.ANALYST))):
     return {"status": "Scan initiated", "source": "MANUAL_UPLOAD", "message": "Upload mode is active for this workspace."}
 
 
 @router.get("/{id}/chunks", response_model=list[DocumentChunkResponse])
-async def get_document_chunks(id: str, db: Optional[AsyncSession] = Depends(get_db)):
+async def get_document_chunks(id: str, db: Optional[AsyncSession] = Depends(get_db), _user: User = Depends(get_current_user)):
     if db is None:
         return []
     try:
@@ -399,7 +400,7 @@ async def get_document_chunks(id: str, db: Optional[AsyncSession] = Depends(get_
 
 
 @router.get("/{id}/obligations", response_model=list[ObligationResponse])
-async def get_document_obligations(id: str, db: Optional[AsyncSession] = Depends(get_db)):
+async def get_document_obligations(id: str, db: Optional[AsyncSession] = Depends(get_db), _user: User = Depends(get_current_user)):
     if db is None:
         return []
     try:

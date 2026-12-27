@@ -8,11 +8,42 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
+from app.dependencies import get_current_user
 from app.demo_runtime import get_graph
 from app.models.document import Document
+from app.models.user import User
 from app.neo4j_service import fetch_graph, neo4j_connection_status, seed_demo_graph
 
 router = APIRouter()
+
+
+def _dedupe_graph(graph: dict) -> dict:
+    seen_nodes: set[str] = set()
+    unique_nodes = []
+    for node in graph.get("nodes", []):
+        node_id = str(node.get("id", ""))
+        if not node_id or node_id in seen_nodes:
+            continue
+        seen_nodes.add(node_id)
+        unique_nodes.append(node)
+
+    seen_edges: set[tuple[str, str, str]] = set()
+    unique_edges = []
+    for edge in graph.get("edges", []):
+        source = str(edge.get("source", ""))
+        target = str(edge.get("target", ""))
+        label = str(edge.get("label", ""))
+        if source not in seen_nodes or target not in seen_nodes:
+            continue
+        key = (source, target, label)
+        if key in seen_edges:
+            continue
+        seen_edges.add(key)
+        unique_edges.append(edge)
+
+    graph["nodes"] = unique_nodes
+    graph["edges"] = unique_edges
+    return graph
 
 
 @router.get("")
@@ -20,6 +51,7 @@ async def get_knowledge_graph(
     finding_id: str | None = Query(default=None),
     document_id: str | None = Query(default=None),
     db: Optional[AsyncSession] = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     graph = get_graph()
     neo4j_status = await neo4j_connection_status()
@@ -63,6 +95,7 @@ async def get_knowledge_graph(
             for document in documents:
                 node_id = f"doc:{document.id}"
                 if node_id not in known:
+                    known.add(node_id)
                     graph["nodes"].append({
                         "id": node_id, "label": document.title, "type": "document",
                         "details": f"{document.document_type.value} • {document.processing_status.value}",
@@ -72,6 +105,7 @@ async def get_knowledge_graph(
                     })
         except Exception:
             pass
+    _dedupe_graph(graph)
     if finding_id:
         related = {finding_id, f"finding:{finding_id}"}
         graph["edges"] = [edge for edge in graph["edges"] if edge["source"] in related or edge["target"] in related]

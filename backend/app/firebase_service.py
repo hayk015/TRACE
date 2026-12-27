@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -169,15 +170,14 @@ def save_policy_report_to_firebase(
 
     if file_bytes and _bucket and file_name:
         try:
-            blob = _bucket.blob(f"policy_reports/{report_id}/{file_name}")
-            content_type = "application/pdf" if file_name.endswith(".pdf") else "application/octet-stream"
+            safe_name = re.sub(r"[^A-Za-z0-9._ -]", "_", Path(file_name).name)[:180] or "report"
+            if safe_name in {".", ".."}:
+                safe_name = "report"
+            blob_path = f"policy_reports/{report_id}/{safe_name}"
+            blob = _bucket.blob(blob_path)
+            content_type = "application/pdf" if safe_name.lower().endswith(".pdf") else "application/octet-stream"
             blob.upload_from_string(file_bytes, content_type=content_type)
-            try:
-                blob.make_public()
-                file_url = blob.public_url
-            except Exception:
-                # If bucket does not permit public ACLs, leave internal path
-                file_url = f"gs://{_bucket.name}/policy_reports/{report_id}/{file_name}"
+            file_url = f"gs://{_bucket.name}/{blob_path}"
         except Exception as e:
             logger.warning("Failed to upload report file to Firebase Storage: %s", e)
 

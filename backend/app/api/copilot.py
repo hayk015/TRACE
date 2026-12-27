@@ -7,9 +7,12 @@ import json
 import re
 from typing import Any, Optional
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+
+from app.dependencies import get_current_user, require_role
+from app.models.user import User, UserRole
 
 from app.agents.guardrails import (
     OFF_TOPIC_REFUSAL,
@@ -36,16 +39,17 @@ router = APIRouter()
 
 def _provider_name() -> str:
     """Return a user-facing label for the configured model provider."""
-    provider = settings.LLM_PROVIDER.lower().strip()
-    if provider == "nvidia" and settings.NVIDIA_API_KEY.strip():
+    provider = (settings.LLM_PROVIDER or "").lower().strip()
+    nvidia_key = (settings.NVIDIA_API_KEY or "").strip()
+    openai_key = (settings.OPENAI_API_KEY or "").strip()
+    ollama_key = (settings.OLLAMA_API_KEY or "").strip()
+    if provider == "nvidia" and nvidia_key:
         return "nvidia-nim"
-    if provider == "openai" and settings.OPENAI_API_KEY.strip():
+    if provider == "openai" and openai_key:
         return "openai-compatible"
-    if provider == "ollama" and settings.OLLAMA_BASE_URL.startswith("https://"):
+    if provider == "ollama" and (settings.OLLAMA_BASE_URL or "").startswith("https://"):
         return "ollama-cloud"
-    if settings.demo_mode_enabled or not any(
-        key.strip() for key in (settings.OPENAI_API_KEY, settings.NVIDIA_API_KEY, settings.OLLAMA_API_KEY)
-    ):
+    if settings.demo_mode_enabled or not any((openai_key, nvidia_key, ollama_key)):
         return "trace-grounded-engine"
     if provider == "ollama":
         return "local-llama"
@@ -53,14 +57,15 @@ def _provider_name() -> str:
 
 
 def _active_model() -> str:
-    provider = settings.LLM_PROVIDER.lower().strip()
-    if provider == "nvidia" and settings.NVIDIA_API_KEY.strip():
+    provider = (settings.LLM_PROVIDER or "").lower().strip()
+    nvidia_key = (settings.NVIDIA_API_KEY or "").strip()
+    openai_key = (settings.OPENAI_API_KEY or "").strip()
+    ollama_key = (settings.OLLAMA_API_KEY or "").strip()
+    if provider == "nvidia" and nvidia_key:
         return settings.NVIDIA_MODEL
-    if provider == "openai" and settings.OPENAI_API_KEY.strip():
+    if provider == "openai" and openai_key:
         return settings.OPENAI_MODEL
-    if settings.demo_mode_enabled or not any(
-        key.strip() for key in (settings.OPENAI_API_KEY, settings.NVIDIA_API_KEY, settings.OLLAMA_API_KEY)
-    ):
+    if settings.demo_mode_enabled or not any((openai_key, nvidia_key, ollama_key)):
         return "TRACE grounded synthesis"
     return settings.OLLAMA_MODEL
 
@@ -684,7 +689,7 @@ async def _answer(message: ChatMessage) -> ChatResponse:
 
 @router.post("/chat", response_model=ChatResponse)
 @router.post("/message", response_model=ChatResponse)
-async def copilot_chat(message: ChatMessage):
+async def copilot_chat(message: ChatMessage, _user: User = Depends(get_current_user)):
     return await _answer(message)
 
 
@@ -729,7 +734,7 @@ async def copilot_models():
 
 
 @router.post("/reload")
-async def copilot_reload():
+async def copilot_reload(_admin: User = Depends(require_role(UserRole.ADMIN))):
     """Re-read environment settings so runtime key/model changes take effect."""
     from app.config import Settings
     import app.config as config_mod
@@ -745,7 +750,7 @@ async def copilot_reload():
 
 
 @router.post("/stream")
-async def copilot_stream(message: ChatMessage):
+async def copilot_stream(message: ChatMessage, _user: User = Depends(get_current_user)):
     allowed, refusal = check_input_guardrails(message.message)
     if not allowed:
         async def blocked_events():
@@ -864,14 +869,26 @@ async def copilot_stream(message: ChatMessage):
 
 
 @router.get("/history")
-async def get_chat_history():
+async def get_chat_history(_user: User = Depends(get_current_user)):
     return []
 
 
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-    if not settings.demo_mode_enabled:
-        token = websocket.query_params.get("token", "")
+    token = websocket.query_params.get("token", "")
+    if not token:
+        await websocket.close(code=1008, reason="Authentication token is required.")
+        return
+    if settings.demo_mode_enabled and settings.SECRET_KEY:
+        try:
+            from jose import jwt
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+            if not payload.get("sub"):
+                raise ValueError("Missing subject claim")
+        except Exception:
+            await websocket.close(code=1008, reason="Invalid authentication token.")
+            return
+    else:
         try:
             from app.firebase_service import verify_firebase_id_token
             verify_firebase_id_token(token)

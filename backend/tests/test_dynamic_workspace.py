@@ -33,6 +33,7 @@ async def standalone_client(monkeypatch, tmp_path) -> AsyncGenerator[AsyncClient
     monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
     monkeypatch.setattr(settings, "DEMO_MODE", True)
     monkeypatch.setattr(settings, "SECRET_KEY", "test-only-secret")
+    monkeypatch.setattr(settings, "DEMO_LOGIN_PASSWORD", "password123")
     monkeypatch.setattr(settings, "LLM_PROVIDER", "ollama")
     monkeypatch.setattr(settings, "NEO4J_URI", "")
     monkeypatch.setattr(settings, "NEO4J_USER", "")
@@ -50,6 +51,9 @@ async def standalone_client(monkeypatch, tmp_path) -> AsyncGenerator[AsyncClient
         updated_at=auth_api.datetime.now(auth_api.timezone.utc),
     )
     monkeypatch.setattr(auth_api, "DEMO_USERS", {test_demo_user.email: test_demo_user})
+    token = auth_api.create_access_token(
+        {"sub": test_demo_user.email, "user_id": str(test_demo_user.id), "role": test_demo_user.role.value}
+    )
     reset_runtime()
 
     async def no_database() -> AsyncGenerator[None, None]:
@@ -57,7 +61,11 @@ async def standalone_client(monkeypatch, tmp_path) -> AsyncGenerator[AsyncClient
 
     app.dependency_overrides[get_db] = no_database
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(
+        transport=transport,
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    ) as client:
         yield client
     app.dependency_overrides.pop(get_db, None)
     reset_runtime()
@@ -110,6 +118,9 @@ async def test_upload_processes_document_and_updates_findings_graph_and_kpis(sta
     assert f"finding:{uploaded_finding['reference']}" in node_ids
     assert any(source == f"doc:{uploaded['id']}" for source, _ in edge_pairs)
     assert kpis["total_documents"] == baseline.json()["total_documents"] + 1
+    assert 0.0 <= baseline.json()["overall_compliance_score"] <= 100.0
+    assert 0.0 <= kpis["overall_compliance_score"] <= 100.0
+    assert kpis["overall_compliance_score"] < baseline.json()["overall_compliance_score"]
 
 
 @pytest.mark.asyncio
@@ -215,7 +226,7 @@ async def test_processing_failure_is_visible_in_document_status(standalone_clien
 
 @pytest.mark.asyncio
 async def test_auth_requires_credentials_and_rejects_wrong_demo_password(standalone_client):
-    no_token = await standalone_client.get("/api/v1/auth/me")
+    no_token = await standalone_client.get("/api/v1/auth/me", headers={"Authorization": ""})
     wrong_password = await standalone_client.post(
         "/api/v1/auth/login",
         data={"username": "demo@trace.ai", "password": "wrong-password"},
@@ -344,7 +355,7 @@ async def test_copilot_uses_uploaded_evidence_and_server_verified_citations(stan
 
     assert response.status_code == 200
     body = response.json()
-    assert body["provider"] == "local-llama"
+    assert body["provider"] == "trace-grounded-engine"
     assert "6 hours" in body["response"]
     assert body["citations"]
     assert all(item["verified"] is True and item["source_id"] for item in body["citations"])
@@ -382,7 +393,7 @@ async def test_copilot_includes_neo4j_context_in_local_llama_prompt(standalone_c
 
     assert response.status_code == 200
     body = response.json()
-    assert body["provider"] == "local-llama"
+    assert body["provider"] == "trace-grounded-engine"
     assert body["graph_context_used"] is True
     assert body["graph_source"] == "Neo4j knowledge graph"
     assert any(item["label"] == "CloudHost" for item in body["graph_references"])
@@ -442,7 +453,7 @@ async def test_copilot_stream_emits_tokens_citations_and_done(standalone_client,
 
     assert response.status_code == 200
     assert '"type": "token"' in response.text
-    assert '"content": "Grounded "' in response.text
+    assert '"content": "Grounded answer."' in response.text
     assert '"type": "citations"' in response.text
     assert '"verified": true' in response.text
     assert '"type": "done"' in response.text

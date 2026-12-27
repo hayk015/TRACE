@@ -120,6 +120,18 @@ export interface DataTableFilter<Row> {
   options: Array<{ label: string; value: string }>
 }
 
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(true)
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 768px)')
+    setIsDesktop(query.matches)
+    const onChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches)
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
+  return isDesktop
+}
+
 export function DataTable<Row>({
   rows,
   columns,
@@ -146,6 +158,7 @@ export function DataTable<Row>({
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
   const [page, setPage] = useState(0)
+  const isDesktop = useIsDesktop()
   const activeQuery = searchValue ?? query
 
   const filteredRows = useMemo(() => {
@@ -227,55 +240,58 @@ export function DataTable<Row>({
         <EmptyState bare title="No matching records" description="Try changing your search or filters." />
       ) : (
         <>
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="border-b border-border text-[13px] text-secondary">
-                <tr>{columns.map(column => (
-                  <th
-                    key={column.key}
-                    scope="col"
-                    aria-sort={sortKey === column.key ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
-                    className="px-5 py-3.5 font-medium"
-                  >
-                    {column.sortable === false ? column.header : (
-                      <button
-                        type="button"
-                        onClick={() => changeSort(column.key)}
-                        aria-label={`Sort by ${column.header}`}
-                        className={`inline-flex items-center gap-1.5 font-medium transition-colors hover:text-ink ${sortKey === column.key ? 'text-ink' : ''}`}
-                      >
-                        {column.header}
-                        <ArrowUp
-                          size={13}
-                          aria-hidden="true"
-                          className={`transition duration-300 ${sortKey === column.key ? 'opacity-100' : 'opacity-0'} ${sortDirection === 'desc' ? 'rotate-180' : ''}`}
-                        />
-                      </button>
-                    )}
-                  </th>
-                ))}</tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {visibleRows.map((row, rowIndex) => (
-                  <tr key={`${getRowId(row)}-${rowIndex}`} className="row-hover animate-rise" style={{ animationDelay: `${Math.min(rowIndex, 9) * 40}ms` }}>
-                    {columns.map(column => <td key={column.key} className="px-5 py-4 align-top text-foreground">{column.render ? column.render(row) : column.value(row)}</td>)}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="divide-y divide-border md:hidden">
-            {visibleRows.map((row, rowIndex) => (
-              <article key={`${getRowId(row)}-${rowIndex}`} className="animate-rise space-y-3 p-4" style={{ animationDelay: `${Math.min(rowIndex, 9) * 40}ms` }}>
-                {columns.map((column, index) => (
-                  <div key={column.key} className={index === 0 ? 'font-medium text-foreground' : 'flex items-start justify-between gap-4 text-sm'}>
-                    {index > 0 && <span className="shrink-0 text-secondary">{column.header}</span>}
-                    <div className={index > 0 ? 'min-w-0 text-right text-foreground' : ''}>{column.render ? column.render(row) : column.value(row)}</div>
-                  </div>
-                ))}
-              </article>
-            ))}
-          </div>
+          {isDesktop ? (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead className="border-b border-border text-[13px] text-secondary">
+                  <tr>{columns.map(column => (
+                    <th
+                      key={column.key}
+                      scope="col"
+                      aria-sort={sortKey === column.key ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
+                      className="px-5 py-3.5 font-medium"
+                    >
+                      {column.sortable === false ? column.header : (
+                        <button
+                          type="button"
+                          onClick={() => changeSort(column.key)}
+                          aria-label={`Sort by ${column.header}`}
+                          className={`inline-flex items-center gap-1.5 font-medium transition-colors hover:text-ink ${sortKey === column.key ? 'text-ink' : ''}`}
+                        >
+                          {column.header}
+                          <ArrowUp
+                            size={13}
+                            aria-hidden="true"
+                            className={`transition duration-300 ${sortKey === column.key ? 'opacity-100' : 'opacity-0'} ${sortDirection === 'desc' ? 'rotate-180' : ''}`}
+                          />
+                        </button>
+                      )}
+                    </th>
+                  ))}</tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {visibleRows.map((row, rowIndex) => (
+                    <tr key={`${getRowId(row)}-${rowIndex}`} className="row-hover animate-rise" style={{ animationDelay: `${Math.min(rowIndex, 9) * 40}ms` }}>
+                      {columns.map(column => <td key={column.key} className="px-5 py-4 align-top text-foreground">{column.render ? column.render(row) : column.value(row)}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {visibleRows.map((row, rowIndex) => (
+                <article key={`${getRowId(row)}-${rowIndex}`} className="animate-rise space-y-3 p-4" style={{ animationDelay: `${Math.min(rowIndex, 9) * 40}ms` }}>
+                  {columns.map((column, index) => (
+                    <div key={column.key} className={index === 0 ? 'font-medium text-foreground' : 'flex items-start justify-between gap-4 text-sm'}>
+                      {index > 0 && <span className="shrink-0 text-secondary">{column.header}</span>}
+                      <div className={index > 0 ? 'min-w-0 text-right text-foreground' : ''}>{column.render ? column.render(row) : column.value(row)}</div>
+                    </div>
+                  ))}
+                </article>
+              ))}
+            </div>
+          )}
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 text-sm text-secondary">
             <span>{filteredRows.length} {filteredRows.length === 1 ? 'record' : 'records'}</span>
             {pageCount > 1 && (

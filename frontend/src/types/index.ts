@@ -157,6 +157,7 @@ export interface DashboardKPIs {
   total_obligations: number;
   total_conflicts: number;
   high_risk_count: number;
+  overall_compliance_score: number;
   regulatory_changes_count: number;
   affected_contracts_count: number;
 }

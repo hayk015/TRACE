@@ -6,7 +6,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
-from app.demo_runtime import get_graph, get_overview, list_documents, list_findings, reset_runtime
+from app.dependencies import get_current_user, require_role
+from app.models.user import User, UserRole
+from app.demo_runtime import (
+    calculate_compliance_score,
+    get_graph,
+    get_overview,
+    list_documents,
+    list_findings,
+    reset_runtime,
+)
 from app.models.document import Document
 from app.models.finding import Finding
 from app.config import settings
@@ -55,6 +64,10 @@ async def _overview_with_database(db: AsyncSession | None) -> dict:
                 if area:
                     areas[area] += 1
             overview["kpis"]["high_risk_count"] = priorities["CRITICAL"] + priorities["HIGH"]
+            overview["kpis"]["overall_compliance_score"] = calculate_compliance_score(
+                combined_findings,
+                overview["kpis"]["total_documents"],
+            )
             overview["risk_distribution"] = priorities
             overview["compliance_areas"] = areas
             overview["priority_findings"] = sorted(
@@ -74,43 +87,43 @@ def _value(item: dict | Finding, key: str):
 
 
 @router.get("/overview")
-async def get_overview_endpoint(db: AsyncSession = Depends(get_db)):
+async def get_overview_endpoint(db: AsyncSession = Depends(get_db), _user: User = Depends(get_current_user)):
     return await _overview_with_database(db)
 
 
 @router.get("/kpis")
-async def get_kpis(db: AsyncSession = Depends(get_db)):
+async def get_kpis(db: AsyncSession = Depends(get_db), _user: User = Depends(get_current_user)):
     return (await _overview_with_database(db))["kpis"]
 
 
 @router.get("/compliance-areas")
-async def get_compliance_areas(db: AsyncSession = Depends(get_db)):
+async def get_compliance_areas(db: AsyncSession = Depends(get_db), _user: User = Depends(get_current_user)):
     return (await _overview_with_database(db))["compliance_areas"]
 
 
 @router.get("/risk-distribution")
-async def get_risk_distribution(db: AsyncSession = Depends(get_db)):
+async def get_risk_distribution(db: AsyncSession = Depends(get_db), _user: User = Depends(get_current_user)):
     return (await _overview_with_database(db))["risk_distribution"]
 
 
 @router.get("/conflict-overview")
-async def get_conflict_overview(db: AsyncSession = Depends(get_db)):
+async def get_conflict_overview(db: AsyncSession = Depends(get_db), _user: User = Depends(get_current_user)):
     return (await _overview_with_database(db))["conflict_overview"]
 
 
 @router.get("/recent-activity")
 @router.get("/activity")
-async def get_recent_activity(db: AsyncSession = Depends(get_db)):
+async def get_recent_activity(db: AsyncSession = Depends(get_db), _user: User = Depends(get_current_user)):
     return (await _overview_with_database(db))["recent_activity"]
 
 
 @router.get("/priority-findings")
-async def get_priority_findings(db: AsyncSession = Depends(get_db)):
+async def get_priority_findings(db: AsyncSession = Depends(get_db), _user: User = Depends(get_current_user)):
     return (await _overview_with_database(db))["priority_findings"]
 
 
 @router.post("/demo/reset")
-async def reset_demo_workspace():
+async def reset_demo_workspace(_admin: User = Depends(require_role(UserRole.ADMIN))):
     if not settings.demo_mode_enabled:
         raise HTTPException(status_code=404, detail="Demo workspace is disabled.")
     reset_runtime()

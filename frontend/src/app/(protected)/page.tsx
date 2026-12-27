@@ -179,7 +179,9 @@ export default function OverviewPage() {
                   <p className="mt-1 text-sm text-secondary">
                     Overall compliance score:{' '}
                     <span className="font-semibold text-ink">
-                      {Math.round(data.kpis.overall_compliance_score)}%
+                      {Number.isFinite(data.kpis.overall_compliance_score)
+                        ? `${Math.round(data.kpis.overall_compliance_score)}%`
+                        : '—'}
                     </span>
                   </p>
                 </div>

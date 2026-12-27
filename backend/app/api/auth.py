@@ -17,14 +17,22 @@ router = APIRouter()
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     try:
-        return bcrypt.checkpw(plain_password.encode("utf-8")[:72], hashed_password.encode("utf-8"))
+        encoded = plain_password.encode("utf-8")
+        if len(encoded) > 72:
+            return False
+        return bcrypt.checkpw(encoded, hashed_password.encode("utf-8"))
     except Exception:
         return False
 
 def get_password_hash(password: str) -> str:
-    return bcrypt.hashpw(password.encode("utf-8")[:72], bcrypt.gensalt()).decode("utf-8")
+    encoded = password.encode("utf-8")
+    if len(encoded) > 72:
+        raise ValueError("Password must not exceed 72 bytes.")
+    return bcrypt.hashpw(encoded, bcrypt.gensalt()).decode("utf-8")
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None):
+    if not settings.SECRET_KEY:
+        raise RuntimeError("SECRET_KEY is not configured.")
     to_encode = data.copy()
     if expires_delta:
         expire = datetime.now(timezone.utc) + expires_delta
@@ -34,8 +42,9 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
     return encoded_jwt
 
-DEMO_USERS: dict[str, User] = {
-    settings.DEMO_LOGIN_EMAIL: User(
+DEMO_USERS: dict[str, User] = {}
+if settings.demo_mode_enabled:
+    DEMO_USERS[settings.DEMO_LOGIN_EMAIL] = User(
         id=UUID("00000000-0000-0000-0000-000000000001"),
         email=settings.DEMO_LOGIN_EMAIL,
         hashed_password=get_password_hash(settings.DEMO_LOGIN_PASSWORD),
@@ -45,12 +54,16 @@ DEMO_USERS: dict[str, User] = {
         created_at=datetime.now(timezone.utc),
         updated_at=datetime.now(timezone.utc),
     )
-}
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def register(user_in: UserCreate, db: Optional[AsyncSession] = Depends(get_db)):
     if not settings.demo_mode_enabled:
         raise HTTPException(status_code=403, detail="Create accounts through Firebase Authentication.")
+    if user_in.role == UserRole.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator accounts cannot be self-registered.",
+        )
     if db is None:
         if user_in.email in DEMO_USERS:
             raise HTTPException(status_code=400, detail="Email already registered")
@@ -117,6 +130,11 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Optional[A
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
+        )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User account is inactive.",
         )
     
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)

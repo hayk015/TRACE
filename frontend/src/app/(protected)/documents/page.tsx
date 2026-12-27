@@ -194,18 +194,24 @@ export default function Documents() {
             <p className="mt-1 text-sm text-secondary">PDF, DOCX, TXT, Markdown or HTML. Up to 25 MB per file.</p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <label className="btn btn-ghost cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+            <input
+              ref={input}
+              type="file"
+              multiple
+              tabIndex={-1}
+              aria-hidden="true"
+              accept={acceptedExtensions.join(',')}
+              onChange={event => chooseFiles(Array.from(event.target.files || []))}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => input.current?.click()}
+              className="btn btn-ghost"
+            >
               Choose files
-              <input
-                ref={input}
-                type="file"
-                multiple
-                aria-label="Choose documents to upload"
-                accept={acceptedExtensions.join(',')}
-                onChange={event => chooseFiles(Array.from(event.target.files || []))}
-                className="sr-only"
-              />
-            </label>
+            </button>
             <button type="button" disabled={busy} onClick={() => void loadSamplePack()} className="btn btn-ghost">
               Load sample pack (5)
             </button>

@@ -1,11 +1,16 @@
 from __future__ import annotations
 
 import logging
+import re
 import uuid
+from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
+
+from app.dependencies import get_current_user, require_role
+from app.models.user import User, UserRole
 
 from app.firebase_service import (
     get_graph_snapshot_from_firebase,
@@ -93,17 +98,29 @@ async def sync_firebase_user(payload: FirebaseAuthSyncRequest):
     return {"status": "success", "message": "User verified and synced", "user": user_record}
 
 
+ALLOWED_REPORT_EXTENSIONS = {".pdf", ".docx", ".txt", ".md", ".html", ".htm"}
+MAX_REPORT_BYTES = 25 * 1024 * 1024
+
+
+def _safe_report_filename(filename: str | None) -> str:
+    value = Path(filename or "report").name
+    sanitized = re.sub(r"[^A-Za-z0-9._ -]", "_", value)[:180]
+    if not sanitized or sanitized in {".", ".."}:
+        return "report"
+    return sanitized
+
+
 @router.post("/reports")
 async def create_policy_report(
     report: PolicyReportCreate,
-    user_uid: Optional[str] = Query(default=None),
+    current_user: User = Depends(require_role(UserRole.ANALYST)),
 ):
     if not is_firebase_available():
         raise HTTPException(status_code=503, detail="Firebase Firestore is not configured")
     report_id = f"report_{uuid.uuid4().hex[:10]}"
     try:
         saved = save_policy_report_to_firebase(
-            report_id=report_id, data=report.model_dump(), user_uid=user_uid
+            report_id=report_id, data=report.model_dump(), user_uid=str(current_user.id)
         )
     except Exception as exc:
         logger.exception("Failed to save Firebase policy report")
@@ -119,12 +136,20 @@ async def upload_policy_report_with_file(
     conflict_confidence: float = Form(0.0),
     priority: str = Form("MEDIUM"),
     file: UploadFile = File(...),
-    user_uid: Optional[str] = Form(None),
+    current_user: User = Depends(require_role(UserRole.ANALYST)),
 ):
     if not is_firebase_available():
         raise HTTPException(status_code=503, detail="Firebase Firestore is not configured")
-    report_id = f"report_{uuid.uuid4().hex[:10]}"
+    safe_name = _safe_report_filename(file.filename)
+    if Path(safe_name).suffix.lower() not in ALLOWED_REPORT_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail="Upload a PDF, DOCX, TXT, Markdown, or HTML report file.",
+        )
     file_bytes = await file.read()
+    if len(file_bytes) > MAX_REPORT_BYTES:
+        raise HTTPException(status_code=413, detail="Report files must be smaller than 25 MB.")
+    report_id = f"report_{uuid.uuid4().hex[:10]}"
     data = {
         "title": title,
         "description": description,
@@ -136,9 +161,9 @@ async def upload_policy_report_with_file(
         saved = save_policy_report_to_firebase(
             report_id=report_id,
             data=data,
-            user_uid=user_uid,
+            user_uid=str(current_user.id),
             file_bytes=file_bytes,
-            file_name=file.filename,
+            file_name=safe_name,
         )
     except Exception as exc:
         logger.exception("Failed to save Firebase policy report upload")
@@ -147,7 +172,10 @@ async def upload_policy_report_with_file(
 
 
 @router.get("/reports")
-async def get_policy_reports(limit: int = Query(default=50, ge=1, le=100)):
+async def get_policy_reports(
+    limit: int = Query(default=50, ge=1, le=100),
+    _user: User = Depends(get_current_user),
+):
     if not is_firebase_available():
         raise HTTPException(status_code=503, detail="Firebase Firestore is not configured")
     try:
@@ -159,7 +187,7 @@ async def get_policy_reports(limit: int = Query(default=50, ge=1, le=100)):
 
 
 @router.get("/reports/{report_id}")
-async def get_policy_report(report_id: str):
+async def get_policy_report(report_id: str, _user: User = Depends(get_current_user)):
     if not is_firebase_available():
         raise HTTPException(status_code=503, detail="Firebase Firestore is not configured")
     try:
@@ -173,7 +201,10 @@ async def get_policy_report(report_id: str):
 
 
 @router.post("/graph/sync")
-async def sync_graph(payload: GraphSyncRequest = GraphSyncRequest()):
+async def sync_graph(
+    payload: GraphSyncRequest = GraphSyncRequest(),
+    _admin: User = Depends(require_role(UserRole.ADMIN)),
+):
     if not is_firebase_available():
         raise HTTPException(status_code=503, detail="Firebase Firestore is not configured")
     snapshot_id = payload.snapshot_id or f"snap_{uuid.uuid4().hex[:10]}"
@@ -194,7 +225,7 @@ async def sync_graph(payload: GraphSyncRequest = GraphSyncRequest()):
 
 
 @router.get("/graph/latest")
-async def get_latest_graph_from_firebase():
+async def get_latest_graph_from_firebase(_user: User = Depends(get_current_user)):
     if not is_firebase_available():
         raise HTTPException(status_code=503, detail="Firebase Firestore is not configured")
     try:

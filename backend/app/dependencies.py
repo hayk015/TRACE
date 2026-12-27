@@ -17,19 +17,26 @@ async def get_optional_current_user(
     token: Optional[str] = Depends(oauth2_scheme),
     db: Optional[AsyncSession] = Depends(get_db),
 ) -> Optional[User]:
-    """Resolve a user when a token is provided, while supporting demo mode without login."""
+    """Resolve an active user when a valid token is provided."""
     if not token:
         return None
-    if settings.demo_mode_enabled:
+    if settings.demo_mode_enabled and settings.SECRET_KEY:
         try:
             payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
             email = payload.get("sub")
+            user: Optional[User] = None
             if email and db is None:
                 from app.api.auth import DEMO_USERS
-                return DEMO_USERS.get(email)
-            if email and db is not None:
-                result = await db.execute(select(User).where(User.email == email))
-                return result.scalar_one_or_none()
+                user = DEMO_USERS.get(email)
+            elif email and db is not None:
+                try:
+                    result = await db.execute(select(User).where(User.email == email))
+                    user = result.scalar_one_or_none()
+                except Exception:
+                    from app.api.auth import DEMO_USERS
+                    user = DEMO_USERS.get(email)
+            if user is not None:
+                return user if user.is_active else None
         except JWTError:
             pass
 
@@ -57,7 +64,7 @@ async def get_current_user(user: Optional[User] = Depends(get_optional_current_u
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    if user is None:
+    if user is None or not user.is_active:
         raise credentials_exception
     return user
 

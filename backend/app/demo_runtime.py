@@ -8,6 +8,7 @@ persisted there; this store supplies the seeded workspace and live UI events.
 from __future__ import annotations
 
 import copy
+import math
 import re
 import uuid
 from datetime import datetime, timezone
@@ -461,17 +462,94 @@ def get_graph() -> dict[str, Any]:
     return {"nodes": copy.deepcopy(nodes), "edges": copy.deepcopy(edges), "updated_at": now_iso(), "source": "TRACE workspace"}
 
 
+PRIORITY_RISK_FALLBACKS: dict[str, float] = {
+    "CRITICAL": 85.0,
+    "HIGH": 70.0,
+    "MEDIUM": 50.0,
+    "LOW": 25.0,
+}
+INACTIVE_FINDING_STATUSES = {"RESOLVED", "DISMISSED"}
+
+
+def _extract_attr(item: Any, key: str) -> Any:
+    value = item.get(key) if isinstance(item, dict) else getattr(item, key, None)
+    return value.value if hasattr(value, "value") else value
+
+
+def calculate_compliance_score(
+    findings: list[Any] | tuple[Any, ...] | None,
+    total_documents: int | None = None,
+) -> float:
+    """Calculate a defensible 0-100 overall compliance score from active findings.
+
+    Uses ``clamp(100 - sum(active_risk_scores) / max(total_documents, len(active_findings)), 0, 100)``.
+    Resolved and dismissed findings are excluded. Missing or non-finite risk
+    scores fall back to priority midpoints aligned with ITRiskEngine thresholds.
+    """
+    if not findings:
+        return 100.0
+
+    active_scores: list[float] = []
+    for item in findings:
+        if item is None:
+            continue
+        status_raw = _extract_attr(item, "status")
+        status = str(status_raw).upper() if status_raw is not None else ""
+        if status in INACTIVE_FINDING_STATUSES:
+            continue
+
+        priority_raw = _extract_attr(item, "priority")
+        priority = str(priority_raw).upper() if priority_raw is not None else ""
+
+        raw_risk = _extract_attr(item, "risk_score")
+        risk_value: float | None = None
+        if raw_risk is not None and not isinstance(raw_risk, bool):
+            try:
+                candidate = float(raw_risk)
+                if math.isfinite(candidate):
+                    risk_value = max(0.0, min(100.0, candidate))
+            except (TypeError, ValueError):
+                risk_value = None
+
+        if risk_value is None:
+            risk_value = PRIORITY_RISK_FALLBACKS.get(priority, 0.0)
+
+        active_scores.append(risk_value)
+
+    if not active_scores:
+        return 100.0
+
+    try:
+        doc_count = (
+            int(total_documents)
+            if total_documents is not None and not isinstance(total_documents, bool)
+            else 0
+        )
+    except (TypeError, ValueError):
+        doc_count = 0
+    if doc_count < 0:
+        doc_count = 0
+
+    denominator = max(doc_count, len(active_scores))
+    score = 100.0 - (sum(active_scores) / denominator)
+    if not math.isfinite(score):
+        return 100.0
+    return round(max(0.0, min(100.0, score)), 1)
+
+
 def get_overview() -> dict[str, Any]:
     findings = list_findings()
     documents = list_documents()
     if not settings.demo_mode_enabled:
+        total_documents = len(documents)
         priorities = {priority: sum(1 for item in findings if item["priority"] == priority) for priority in ("CRITICAL", "HIGH", "MEDIUM", "LOW")}
         return {
             "kpis": {
-                "total_documents": len(documents),
+                "total_documents": total_documents,
                 "total_obligations": sum(int((item.get("metadata_json") or {}).get("obligations_extracted", 0)) for item in documents),
                 "total_conflicts": sum(1 for item in findings if item.get("finding_type") == "CONFLICT"),
                 "high_risk_count": priorities["CRITICAL"] + priorities["HIGH"],
+                "overall_compliance_score": calculate_compliance_score(findings, total_documents),
                 "regulatory_changes_count": 0,
                 "affected_contracts_count": 0,
             },
@@ -483,12 +561,14 @@ def get_overview() -> dict[str, Any]:
             "updated_at": now_iso(),
         }
     dynamic_count = len(UPLOADED_PROOFS)
+    total_documents = len(DEMO_DOCUMENTS) + len(UPLOADED_DOCUMENTS)
     return {
         "kpis": {
-            "total_documents": len(DEMO_DOCUMENTS) + len(UPLOADED_DOCUMENTS),
+            "total_documents": total_documents,
             "total_obligations": 48 + sum(int(item.get("metadata_json", {}).get("obligations_extracted", 1)) for item in UPLOADED_DOCUMENTS.values()),
             "total_conflicts": 6 + dynamic_count,
             "high_risk_count": 2 + sum(1 for item in findings if item["reference"] not in {f["reference"] for f in DEMO_FINDINGS} and item["priority"] in {"CRITICAL", "HIGH"}),
+            "overall_compliance_score": calculate_compliance_score(findings, total_documents),
             "regulatory_changes_count": 3,
             "affected_contracts_count": 14 + dynamic_count,
         },
