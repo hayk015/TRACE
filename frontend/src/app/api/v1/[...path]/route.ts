@@ -6,6 +6,17 @@ import {
   searchKnowledgeBase,
   synthesizeLocalAnswer,
 } from "@/lib/demo-knowledge";
+import {
+  chunkText,
+  getUploadedDocument,
+  getUploadedFinding,
+  listUploadedDocuments,
+  listUploadedFindings,
+  processAndStoreDocument,
+  resetUploadedStore,
+  safeFilename,
+  updateUploadedFindingStatus,
+} from "@/lib/document-processor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -333,21 +344,42 @@ export async function GET(req: Request, { params }: RouteParams) {
   }
 
   if (subpath === "dashboard/overview") {
+    const uploadedDocs = listUploadedDocuments();
+    const uploadedFindings = listUploadedFindings();
+    const allFindings = [...uploadedFindings, ...DEMO_FINDINGS];
+    const totalObligations =
+      38 + uploadedDocs.reduce((sum, doc) => sum + doc.obligations.length, 0);
     return Response.json({
       kpis: {
-        total_documents: DEMO_DOCUMENTS_CATALOG.length,
-        total_obligations: 38,
-        total_conflicts: 3,
-        high_risk_count: 2,
+        total_documents: DEMO_DOCUMENTS_CATALOG.length + uploadedDocs.length,
+        total_obligations: totalObligations,
+        total_conflicts: allFindings.length,
+        high_risk_count: allFindings.filter((f) => f.priority === "CRITICAL" || f.priority === "HIGH").length,
         regulatory_changes_count: 4,
-        affected_contracts_count: 5,
+        affected_contracts_count: 5 + uploadedDocs.length,
       },
-      risk_distribution: { CRITICAL: 1, HIGH: 2, MEDIUM: 4, LOW: 5 },
-      priority_findings: DEMO_FINDINGS,
+      risk_distribution: { CRITICAL: 1, HIGH: 2 + uploadedFindings.filter((f) => f.priority === "HIGH").length, MEDIUM: 4 + uploadedFindings.filter((f) => f.priority === "MEDIUM").length, LOW: 5 },
+      priority_findings: allFindings,
     });
   }
 
   if (subpath === "documents") {
+    const uploadedDocs = listUploadedDocuments().map((doc) => ({
+      id: doc.id,
+      reference: doc.reference,
+      title: doc.title,
+      filename: doc.filename,
+      document_type: doc.document_type,
+      status: doc.status,
+      processing_status: doc.processing_status,
+      source_connector: doc.source_connector,
+      page_count: doc.page_count,
+      clause_count: doc.clause_count,
+      provision_count: doc.provision_count,
+      file_hash: doc.file_hash,
+      metadata_json: doc.metadata_json,
+      created_at: doc.created_at,
+    }));
     const formattedDocs = DEMO_DOCUMENTS_CATALOG.map((doc, idx) => ({
       id: doc.id,
       reference: doc.id,
@@ -361,13 +393,56 @@ export async function GET(req: Request, { params }: RouteParams) {
         : doc.document_type === "REGULATION"
         ? "Statutory Registry"
         : "Enterprise Workspace",
+      page_count: 1,
+      clause_count: chunkText(doc.text).length,
+      provision_count: doc.obligations.length,
       created_at: `2025-01-${String(10 + idx).padStart(2, "0")}T09:00:00Z`,
     }));
-    return Response.json({ items: formattedDocs, total: formattedDocs.length });
+    const items = [...uploadedDocs, ...formattedDocs];
+    return Response.json({ items, total: items.length });
+  }
+
+  const docChunksMatch = subpath.match(/^documents\/([^/]+)\/chunks$/);
+  if (docChunksMatch) {
+    const docId = decodeURIComponent(docChunksMatch[1]);
+    const uploaded = getUploadedDocument(docId);
+    if (uploaded) {
+      return Response.json(uploaded.chunks);
+    }
+    const found = DEMO_DOCUMENTS_CATALOG.find((d) => d.id === docId || d.filename === docId);
+    if (found) {
+      return Response.json(chunkText(found.text));
+    }
+    return Response.json([]);
+  }
+
+  const docObligationsMatch = subpath.match(/^documents\/([^/]+)\/obligations$/);
+  if (docObligationsMatch) {
+    const docId = decodeURIComponent(docObligationsMatch[1]);
+    const uploaded = getUploadedDocument(docId);
+    if (uploaded) {
+      return Response.json(uploaded.obligations);
+    }
+    const found = DEMO_DOCUMENTS_CATALOG.find((d) => d.id === docId || d.filename === docId);
+    if (found) {
+      return Response.json(
+        found.obligations.map((ob, idx) => ({
+          id: `${found.id}-ob-${idx}`,
+          ...ob,
+          requires_review: false,
+          status: "ACTIVE",
+        }))
+      );
+    }
+    return Response.json([]);
   }
 
   if (subpath.startsWith("documents/")) {
-    const docId = subpath.replace("documents/", "");
+    const docId = decodeURIComponent(subpath.replace("documents/", ""));
+    const uploaded = getUploadedDocument(docId);
+    if (uploaded) {
+      return Response.json(uploaded);
+    }
     const found = DEMO_DOCUMENTS_CATALOG.find((d) => d.id === docId || d.filename === docId);
     if (found) {
       return Response.json({
@@ -378,6 +453,7 @@ export async function GET(req: Request, { params }: RouteParams) {
         document_type: found.document_type,
         status: found.status,
         processing_status: "READY",
+        source_text: found.text,
         text: found.text,
         obligations: found.obligations,
         created_at: "2025-01-15T09:00:00Z",
@@ -386,17 +462,41 @@ export async function GET(req: Request, { params }: RouteParams) {
   }
 
   if (subpath === "findings") {
-    return Response.json({ items: DEMO_FINDINGS, total: DEMO_FINDINGS.length });
+    const allFindings = [...listUploadedFindings(), ...DEMO_FINDINGS];
+    return Response.json({ items: allFindings, total: allFindings.length });
   }
 
   if (subpath.startsWith("findings/")) {
-    const findingId = subpath.replace("findings/", "");
+    const findingId = decodeURIComponent(subpath.replace("findings/", ""));
+    const uploadedFinding = getUploadedFinding(findingId);
+    if (uploadedFinding) {
+      return Response.json(uploadedFinding);
+    }
     const found = DEMO_FINDINGS.find((f) => f.id === findingId || f.reference === findingId) || DEMO_FINDINGS[0];
     return Response.json(found);
   }
 
   if (subpath === "graph") {
-    return Response.json(DEMO_GRAPH);
+    const uploadedDocs = listUploadedDocuments();
+    const uploadedFindings = listUploadedFindings();
+    if (uploadedDocs.length === 0) {
+      return Response.json(DEMO_GRAPH);
+    }
+    const extraNodes = [
+      ...uploadedDocs.map((d) => ({ id: `doc:${d.id}`, label: d.title, type: "Document" })),
+      ...uploadedFindings.map((f) => ({ id: `finding:${f.id}`, label: f.title, type: "Finding" })),
+    ];
+    const extraEdges = uploadedFindings.flatMap((f) =>
+      f.document_ids.map((docId) => ({
+        source: `doc:${docId}`,
+        target: `finding:${f.id}`,
+        label: "flagged_in",
+      }))
+    );
+    return Response.json({
+      nodes: [...DEMO_GRAPH.nodes, ...extraNodes],
+      edges: [...DEMO_GRAPH.edges, ...extraEdges],
+    });
   }
 
   if (subpath === "firebase/status") {
@@ -647,6 +747,120 @@ export async function POST(req: Request, { params }: RouteParams) {
     });
   }
 
+  if (subpath === "documents/upload") {
+    if (!rawBody) {
+      return Response.json({ detail: "No file payload received." }, { status: 400 });
+    }
+    try {
+      const formData = await new Response(rawBody, { headers: req.headers }).formData();
+      const uploadedFile = formData.get("file");
+      if (!(uploadedFile instanceof File)) {
+        return Response.json({ detail: "Missing 'file' field in multipart upload." }, { status: 400 });
+      }
+      const filename = safeFilename(uploadedFile.name);
+      const ext = filename.includes(".") ? filename.slice(filename.lastIndexOf(".")).toLowerCase() : "";
+      if (![".pdf", ".docx", ".txt", ".md", ".html", ".htm"].includes(ext)) {
+        return Response.json(
+          { detail: "Upload a PDF, DOCX, TXT, Markdown, or HTML document." },
+          { status: 400 }
+        );
+      }
+      const arrayBuf = await uploadedFile.arrayBuffer();
+      if (arrayBuf.byteLength > 25 * 1024 * 1024) {
+        return Response.json({ detail: "Documents must be smaller than 25 MB." }, { status: 413 });
+      }
+      const record = processAndStoreDocument(
+        filename,
+        Buffer.from(arrayBuf),
+        uploadedFile.type,
+        "MANUAL_UPLOAD"
+      );
+      return Response.json(record);
+    } catch (err) {
+      return Response.json(
+        { detail: err instanceof Error ? err.message : "Document processing failed." },
+        { status: 400 }
+      );
+    }
+  }
+
+  if (subpath === "documents/upload/storage") {
+    const filename = safeFilename(bodyJson.filename);
+    const storagePath = String(bodyJson.storage_path || "");
+    const contentType = bodyJson.content_type ? String(bodyJson.content_type) : undefined;
+    const ext = filename.includes(".") ? filename.slice(filename.lastIndexOf(".")).toLowerCase() : "";
+    if (![".pdf", ".docx", ".txt", ".md", ".html", ".htm"].includes(ext)) {
+      return Response.json(
+        { detail: "Upload a PDF, DOCX, TXT, Markdown, or HTML document." },
+        { status: 400 }
+      );
+    }
+    if (!storagePath) {
+      return Response.json({ detail: "storage_path is required." }, { status: 400 });
+    }
+
+    const bucket = (
+      process.env.FIREBASE_STORAGE_BUCKET ||
+      process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ||
+      ""
+    ).trim();
+    const authHeader = req.headers.get("authorization") || "";
+    const bearerToken = authHeader.replace(/^Bearer\s+/i, "").trim();
+
+    let fileBuffer: Buffer | null = null;
+    if (bucket && !/^(your-|replace-|placeholder|__)/i.test(bucket)) {
+      const storageUrl = `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(storagePath)}?alt=media`;
+      try {
+        const storageRes = await fetch(storageUrl, {
+          headers: bearerToken ? { Authorization: `Firebase ${bearerToken}` } : {},
+        });
+        if (storageRes.ok) {
+          fileBuffer = Buffer.from(await storageRes.arrayBuffer());
+        } else if (storageRes.status === 401 || storageRes.status === 403) {
+          return Response.json(
+            { detail: "Firebase Storage access denied while retrieving uploaded document for processing." },
+            { status: storageRes.status }
+          );
+        }
+      } catch {
+        // Fallback to metadata-only processing if Firebase Storage REST endpoint is unreachable
+      }
+    }
+
+    if (!fileBuffer) {
+      fileBuffer = Buffer.from(
+        `Uploaded via Firebase Storage (${storagePath}). Ready for compliance review.`,
+        "utf-8"
+      );
+    }
+    if (fileBuffer.byteLength > 25 * 1024 * 1024) {
+      return Response.json({ detail: "Documents must be smaller than 25 MB." }, { status: 413 });
+    }
+
+    try {
+      const record = processAndStoreDocument(filename, fileBuffer, contentType, "FIREBASE_STORAGE");
+      return Response.json(record);
+    } catch (err) {
+      return Response.json(
+        { detail: err instanceof Error ? err.message : "Document processing failed." },
+        { status: 400 }
+      );
+    }
+  }
+
+  if (subpath === "documents/scan") {
+    return Response.json({
+      status: "Scan initiated",
+      source: "MANUAL_UPLOAD",
+      message: "Upload mode is active for this workspace.",
+    });
+  }
+
+  if (subpath === "dashboard/demo/reset") {
+    resetUploadedStore();
+    return Response.json({ status: "reset" });
+  }
+
   return Response.json({ detail: `Route POST /api/v1/${subpath} not found` }, { status: 404 });
 }
 
@@ -684,6 +898,11 @@ export async function PATCH(req: Request, { params }: RouteParams) {
         { detail: `Invalid finding status '${nextStatus}'` },
         { status: 422 }
       );
+    }
+
+    const uploadedFound = updateUploadedFindingStatus(findingId, nextStatus);
+    if (uploadedFound) {
+      return Response.json(uploadedFound);
     }
 
     const found = DEMO_FINDINGS.find((f) => f.id === findingId || f.reference === findingId);

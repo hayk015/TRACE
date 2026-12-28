@@ -3,7 +3,9 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import os
 import re
+import tempfile
 from pathlib import Path
 from typing import Optional
 from uuid import UUID
@@ -45,6 +47,20 @@ class StorageDocumentUpload(BaseModel):
 def _safe_filename(filename: str | None) -> str:
     value = Path(filename or "uploaded-document").name
     return re.sub(r"[^A-Za-z0-9._ -]", "_", value)[:180] or "uploaded-document"
+
+
+def _get_writable_upload_dir() -> Path:
+    """Use configured UPLOAD_DIR when writable, falling back to /tmp on read-only serverless hosts."""
+    preferred = Path(settings.UPLOAD_DIR)
+    if not os.environ.get("VERCEL"):
+        try:
+            preferred.mkdir(parents=True, exist_ok=True)
+            return preferred
+        except OSError:
+            pass
+    fallback = Path(tempfile.gettempdir()) / "trace_uploads"
+    fallback.mkdir(parents=True, exist_ok=True)
+    return fallback
 
 
 def _document_type(filename: str) -> DocumentType:
@@ -277,8 +293,7 @@ async def upload_document(
     content = await file.read()
     if len(content) > 25 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Documents must be smaller than 25 MB.")
-    upload_dir = Path(settings.UPLOAD_DIR)
-    upload_dir.mkdir(parents=True, exist_ok=True)
+    upload_dir = _get_writable_upload_dir()
     digest = hashlib.sha256(content).hexdigest()
     stored_path = upload_dir / f"{digest[:16]}_{filename}"
     stored_path.write_bytes(content)
