@@ -54,6 +54,7 @@ export default function GraphPage() {
     }
   }, [])
 
+  // Fit once per layout. Small screens keep a readable minimum and pan instead.
   useEffect(() => { void load() }, [load])
 
   const allNodes = useMemo(() => {
@@ -87,11 +88,13 @@ export default function GraphPage() {
     && (!query || `${node.label} ${node.type}`.toLowerCase().includes(query)),
   ), [allNodes, query, typeFilter])
   const visibleIds = useMemo(() => new Set(visibleNodes.map(node => node.id)), [visibleNodes])
-  const edges = allEdges.filter(edge => visibleIds.has(edge.source) && visibleIds.has(edge.target))
+  const edges = useMemo(
+    () => allEdges.filter(edge => visibleIds.has(edge.source) && visibleIds.has(edge.target)),
+    [allEdges, visibleIds],
+  )
   const { width: canvasWidth, height: canvasHeight, positions } = useMemo(
     () => layoutGraph(visibleNodes, edges),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [graph, visibleNodes],
+    [visibleNodes, edges],
   )
   const activeId = hoveredNodeId ?? focusedNodeId ?? selected?.id ?? null
   const neighbourIds = useMemo(() => {
@@ -110,6 +113,7 @@ export default function GraphPage() {
     setZoom(Math.max(0.25, Math.min(1.25, (box.clientWidth - 8) / canvasWidth, (box.clientHeight - 8) / canvasHeight)))
   }, [canvasHeight, canvasWidth])
 
+  // Fit once per layout. Small screens keep a readable minimum and pan instead.
   useEffect(() => {
     const box = viewport.current
     const key = `${canvasWidth}x${canvasHeight}`
